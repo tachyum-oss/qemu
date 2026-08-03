@@ -51,6 +51,7 @@ static struct arch2cpu cpus_map[] = {
     { "hppa", "hppa" },
     { "riscv64", "rv64" },
     { "riscv32", "rv32" },
+    { "tachyum", "any" },
     { "rx", "rx62n" },
     { "loongarch64", "la464"},
 };

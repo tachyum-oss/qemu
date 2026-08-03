@@ -1,0 +1,179 @@
+# -*- Mode: makefile -*-
+#
+# Tachyum system tests
+#
+# Bare-metal images booted with -kernel on the virt machine.  These cover the
+# parts of the target that only exist in system mode -- privileged state,
+# interruptions, the MMU -- which the linux-user tests next door cannot reach.
+#
+# The multiarch system tests are not built: they assume semihosting for their
+# console and exit, which Tachyum does not implement (boot.S uses the tile UART
+# and a KRESET power-off instead).  Clearing MULTIARCH_TESTS -- which the
+# multiarch fragment set before this one was included -- also keeps the plugin
+# runners from being expanded over binaries that are never built.
+MULTIARCH_TESTS=
+
+# Since 10.1 the generic fragment includes minilib only for targets in
+# MULTIARCH_SOFTMMU_TARGETS (which assumes semihosting boot.S); pull it in
+# ourselves -- the tests here use minilib's printf over our own boot code.
+-include $(SRC_PATH)/tests/tcg/minilib/Makefile.target
+
+TACHYUM_SRC=$(SRC_PATH)/tests/tcg/tachyum
+TACHYUM_SYSTEM_SRC=$(TACHYUM_SRC)/system
+
+VPATH+=$(TACHYUM_SYSTEM_SRC)
+
+# Boot code and console/exit primitives shared by all the tests here
+CRT_OBJS=boot.o
+CRT_PATH=$(TACHYUM_SYSTEM_SRC)
+LINK_SCRIPT=$(TACHYUM_SYSTEM_SRC)/kernel.ld
+
+CFLAGS+=-nostdlib -ggdb -O0 $(MINILIB_INC)
+LDFLAGS+=-static -nostdlib -Wl,-T$(LINK_SCRIPT) $(CRT_OBJS) $(MINILIB_OBJS) -lgcc
+
+TESTS+=hw-ss-branch
+
+.PRECIOUS: $(CRT_OBJS)
+
+%.o: $(CRT_PATH)/%.S
+	$(CC) $(CFLAGS) $(EXTRA_CFLAGS) -x assembler-with-cpp -Wa,--noexecstack -c $< -o $@
+
+hw-ss-branch: hw-ss-branch.c hw-ss-cases.o $(LINK_SCRIPT) $(CRT_OBJS) $(MINILIB_OBJS)
+	$(CC) $(CFLAGS) $(EXTRA_CFLAGS) $< hw-ss-cases.o -o $@ $(LDFLAGS)
+
+# Running
+#
+# 'tileuart=on' presents UART0 as the Tachyum TILE_UART that boot.S prints
+# through; the runner supplies the matching -chardev.
+QEMU_BASE_MACHINE=-M virt,tileuart=on -m 256M -display none
+QEMU_OPTS+=$(QEMU_BASE_MACHINE) -serial chardev:output -kernel
+
+# The guest cannot influence QEMU's exit status -- a KRESET power-off is a
+# clean shutdown however the test went -- so the verdict is the console output.
+run-hw-ss-branch: hw-ss-branch
+	$(call run-test, $<, $(QEMU) -monitor none -display none \
+		-chardev file$(COMMA)path=$<.out$(COMMA)id=output \
+		$(QEMU_OPTS) $<)
+	$(call diff-out, $<, $(TACHYUM_SYSTEM_SRC)/hw-ss-branch.ref)
+
+# vw-dirty.ref is a golden console log, but only one number in it is a defect
+# signal: the 'fail' count in the closing summary line.  It must be 0.
+#
+# Everything else in the file -- the instruction count, the case count, the
+# per-flavour fault counts, the skip count -- is a function of the opcode table,
+# and moves legitimately when target/tachyum/tachyum-opc-generated.h is re-synced
+# from binutils (new entries to sweep, changed encodings) or when a previously
+# untranslatable opcode gains a translator (a case moves out of 'fault').  So
+# when the diff fires, read the summary line first:
+#
+#   - counts moved, '0 fail' intact -> an opcode re-sync or a newly implemented
+#     instruction.  Regenerate the reference:
+#
+#         cp $(BUILD_DIR)/tests/tcg/tachyum-softmmu/vw-dirty.out \
+#            $(SRC_PATH)/tests/tcg/tachyum/system/vw-dirty.ref
+#
+#   - any nonzero 'fail' -> a regression in translate.c's CSR.VW handling.  Do
+#     NOT regenerate; fix the target.  The FAIL lines printed above the summary
+#     give one example instruction per (predication flavour, expected VW)
+#     signature, which is what points at the translate.c family responsible.
+#
+# Details in vw-dirty.c's header.
+TESTS+=vw-dirty
+
+# vw-dirty enumerates the opcode table itself, so it compiles the target's
+# opcode header into the guest image.
+vw-dirty: CFLAGS+=-I$(SRC_PATH)/target/tachyum
+
+vw-dirty: vw-dirty.c vw-dirty-cases.o $(LINK_SCRIPT) $(CRT_OBJS) $(MINILIB_OBJS)
+	$(CC) $(CFLAGS) $(EXTRA_CFLAGS) $< vw-dirty-cases.o -o $@ $(LDFLAGS)
+
+run-vw-dirty: vw-dirty
+	$(call run-test, $<, $(QEMU) -monitor none -display none \
+		-chardev file$(COMMA)path=$<.out$(COMMA)id=output \
+		$(QEMU_OPTS) $<)
+	$(call diff-out, $<, $(TACHYUM_SYSTEM_SRC)/vw-dirty.ref)
+
+# FP exceptions are faults: the destination is not written and the reported PC
+# is the faulting instruction.  Only observable from inside the handler, which
+# is why this is a system test rather than a linux-user one.
+TESTS+=fp-fault
+
+fp-fault: fp-fault.c fp-fault-cases.o $(LINK_SCRIPT) $(CRT_OBJS) $(MINILIB_OBJS)
+	$(CC) $(CFLAGS) $(EXTRA_CFLAGS) $< fp-fault-cases.o -o $@ $(LDFLAGS)
+
+run-fp-fault: fp-fault
+	$(call run-test, $<, $(QEMU) -monitor none -display none \
+		-chardev file$(COMMA)path=$<.out$(COMMA)id=output \
+		$(QEMU_OPTS) $<)
+	$(call diff-out, $<, $(TACHYUM_SYSTEM_SRC)/fp-fault.ref)
+
+# What a JSR has and has not done when its target load faults: the link write
+# and the register-window push are only separable from inside the handler, and
+# CSR.WE is never set in linux-user, so this cannot live next door either.
+TESTS+=jsr-rwin
+
+jsr-rwin: jsr-rwin.c jsr-rwin-cases.o $(LINK_SCRIPT) $(CRT_OBJS) $(MINILIB_OBJS)
+	$(CC) $(CFLAGS) $(EXTRA_CFLAGS) $< jsr-rwin-cases.o -o $@ $(LDFLAGS)
+
+run-jsr-rwin: jsr-rwin
+	$(call run-test, $<, $(QEMU) -monitor none -display none \
+		-chardev file$(COMMA)path=$<.out$(COMMA)id=output \
+		$(QEMU_OPTS) $<)
+	$(call diff-out, $<, $(TACHYUM_SYSTEM_SRC)/jsr-rwin.ref)
+
+# An indirect branch rejects a target that is not 4-byte aligned (#450).  The
+# rule itself is checked from linux-user too; what needs system mode is the
+# record the fault leaves in xISR/xIFA/xIP, readable only from a handler.
+TESTS+=branch-align
+
+branch-align: branch-align.c branch-align-cases.o $(LINK_SCRIPT) $(CRT_OBJS) $(MINILIB_OBJS)
+	$(CC) $(CFLAGS) $(EXTRA_CFLAGS) $< branch-align-cases.o -o $@ $(LDFLAGS)
+
+run-branch-align: branch-align
+	$(call run-test, $<, $(QEMU) -monitor none -display none \
+		-chardev file$(COMMA)path=$<.out$(COMMA)id=output \
+		$(QEMU_OPTS) $<)
+	$(call diff-out, $<, $(TACHYUM_SYSTEM_SRC)/branch-align.ref)
+
+# The p0 full-vector store's chunk width is a compile-time choice -- MO_128 here,
+# MO_64 in linux-user (see VEC_CHUNK_MEMOP in translate.c) -- so the MO_128 arm
+# exists only in this build and tests/tcg/tachyum/test-vst-p0.c cannot reach it.
+TESTS+=vst-p0-chunks
+
+vst-p0-chunks: vst-p0-chunks.c $(LINK_SCRIPT) $(CRT_OBJS) $(MINILIB_OBJS)
+	$(CC) $(CFLAGS) $(EXTRA_CFLAGS) $< -o $@ $(LDFLAGS)
+
+run-vst-p0-chunks: vst-p0-chunks
+	$(call run-test, $<, $(QEMU) -monitor none -display none \
+		-chardev file$(COMMA)path=$<.out$(COMMA)id=output \
+		$(QEMU_OPTS) $<)
+	$(call diff-out, $<, $(TACHYUM_SYSTEM_SRC)/vst-p0-chunks.ref)
+
+# A matrix load/store expands inline to one TCG sequence per element -- up to
+# 128 of them, each a TLB-checked access with its own slow path in this build.
+# The linux-user test cannot reach that expansion; see matrix-ldst.c.
+TESTS+=matrix-ldst
+
+matrix-ldst: matrix-ldst.c $(LINK_SCRIPT) $(CRT_OBJS) $(MINILIB_OBJS)
+	$(CC) $(CFLAGS) $(EXTRA_CFLAGS) $< -o $@ $(LDFLAGS)
+
+run-matrix-ldst: matrix-ldst
+	$(call run-test, $<, $(QEMU) -monitor none -display none \
+		-chardev file$(COMMA)path=$<.out$(COMMA)id=output \
+		$(QEMU_OPTS) $<)
+	$(call diff-out, $<, $(TACHYUM_SYSTEM_SRC)/matrix-ldst.ref)
+
+# Which fault an access reports when more than one applies.  The alignment
+# check that tachyum_cpu_tlb_fill_align() owns is only reachable on a TLB miss,
+# and the fault it races -- F_NORAM on an address with nothing behind it --
+# needs a physical map, so neither half of this exists in linux-user.
+TESTS+=fault-order
+
+fault-order: fault-order.c fault-order-cases.o $(LINK_SCRIPT) $(CRT_OBJS) $(MINILIB_OBJS)
+	$(CC) $(CFLAGS) $(EXTRA_CFLAGS) $< fault-order-cases.o -o $@ $(LDFLAGS)
+
+run-fault-order: fault-order
+	$(call run-test, $<, $(QEMU) -monitor none -display none \
+		-chardev file$(COMMA)path=$<.out$(COMMA)id=output \
+		$(QEMU_OPTS) $<)
+	$(call diff-out, $<, $(TACHYUM_SYSTEM_SRC)/fault-order.ref)

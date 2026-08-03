@@ -252,6 +252,8 @@ float16 float16_minnummag(float16, float16, float_status *status);
 float16 float16_maxnummag(float16, float16, float_status *status);
 float16 float16_minimum_number(float16, float16, float_status *status);
 float16 float16_maximum_number(float16, float16, float_status *status);
+float16 float16_minimum_magnitude_number(float16, float16, float_status *status);
+float16 float16_maximum_magnitude_number(float16, float16, float_status *status);
 float16 float16_sqrt(float16, float_status *status);
 FloatRelation float16_compare(float16, float16, float_status *status);
 FloatRelation float16_compare_quiet(float16, float16, float_status *status);
@@ -364,6 +366,11 @@ static inline bool float16_unordered_quiet(float16 a, float16 b,
 | Software bfloat16 conversion routines.
 *----------------------------------------------------------------------------*/
 
+bfloat16 bfloat8_to_bfloat16(bfloat8, float_status *status);
+bfloat16 hfloat8_to_bfloat16(hfloat8, float_status *status);
+bfloat8 bfloat16_to_bfloat8(bfloat16, float_status *status);
+hfloat8 bfloat16_to_hfloat8(bfloat16, float_status *status);
+
 bfloat16 bfloat16_round_to_int(bfloat16, float_status *status);
 bfloat16 float32_to_bfloat16(float32, float_status *status);
 float32 bfloat16_to_float32(bfloat16, float_status *status);
@@ -445,6 +452,8 @@ bfloat16 bfloat16_minnummag(bfloat16, bfloat16, float_status *status);
 bfloat16 bfloat16_maxnummag(bfloat16, bfloat16, float_status *status);
 bfloat16 bfloat16_minimum_number(bfloat16, bfloat16, float_status *status);
 bfloat16 bfloat16_maximum_number(bfloat16, bfloat16, float_status *status);
+bfloat16 bfloat16_minimum_magnitude_number(bfloat16, bfloat16, float_status *status);
+bfloat16 bfloat16_maximum_magnitude_number(bfloat16, bfloat16, float_status *status);
 bfloat16 bfloat16_sqrt(bfloat16, float_status *status);
 FloatRelation bfloat16_compare(bfloat16, bfloat16, float_status *status);
 FloatRelation bfloat16_compare_quiet(bfloat16, bfloat16, float_status *status);
@@ -482,6 +491,11 @@ static inline bool bfloat16_is_zero_or_denormal(bfloat16 a)
 static inline bool bfloat16_is_normal(bfloat16 a)
 {
     return (((a >> 7) + 1) & 0xff) >= 2;
+}
+
+static inline bool bfloat16_is_denormal(bfloat16 a)
+{
+    return bfloat16_is_zero_or_denormal(a) && !bfloat16_is_zero(a);
 }
 
 static inline bfloat16 bfloat16_abs(bfloat16 a)
@@ -555,6 +569,14 @@ static inline bool bfloat16_unordered_quiet(bfloat16 a, bfloat16 b,
 #define bfloat16_infinity 0x7f80
 
 /*----------------------------------------------------------------------------
+| Software bfloat8/hfloat8 conversion routines.
+*----------------------------------------------------------------------------*/
+float32 bfloat8_to_float32(bfloat8 a, float_status *s);
+float32 hfloat8_to_float32(hfloat8 a, float_status *s);
+bfloat8 float32_to_bfloat8(float32 a, float_status *s);
+hfloat8 float32_to_hfloat8(float32 a, float_status *s);
+
+/*----------------------------------------------------------------------------
 | The pattern for a default generated half-precision NaN.
 *----------------------------------------------------------------------------*/
 float16 float16_default_nan(float_status *status);
@@ -616,6 +638,8 @@ float32 float32_minnummag(float32, float32, float_status *status);
 float32 float32_maxnummag(float32, float32, float_status *status);
 float32 float32_minimum_number(float32, float32, float_status *status);
 float32 float32_maximum_number(float32, float32, float_status *status);
+float32 float32_minimum_magnitude_number(float32, float32, float_status *status);
+float32 float32_maximum_magnitude_number(float32, float32, float_status *status);
 bool float32_is_quiet_nan(float32, float_status *status);
 bool float32_is_signaling_nan(float32, float_status *status);
 float32 float32_silence_nan(float32, float_status *status);
@@ -812,6 +836,8 @@ float64 float64_minnummag(float64, float64, float_status *status);
 float64 float64_maxnummag(float64, float64, float_status *status);
 float64 float64_minimum_number(float64, float64, float_status *status);
 float64 float64_maximum_number(float64, float64, float_status *status);
+float64 float64_minimum_magnitude_number(float64, float64, float_status *status);
+float64 float64_maximum_magnitude_number(float64, float64, float_status *status);
 bool float64_is_quiet_nan(float64 a, float_status *status);
 bool float64_is_signaling_nan(float64, float_status *status);
 float64 float64_silence_nan(float64, float_status *status);
@@ -1271,6 +1297,8 @@ float128 float128_minnummag(float128, float128, float_status *status);
 float128 float128_maxnummag(float128, float128, float_status *status);
 float128 float128_minimum_number(float128, float128, float_status *status);
 float128 float128_maximum_number(float128, float128, float_status *status);
+float128 float128_minimum_magnitude_number(float128, float128, float_status *status);
+float128 float128_maximum_magnitude_number(float128, float128, float_status *status);
 bool float128_is_quiet_nan(float128, float_status *status);
 bool float128_is_signaling_nan(float128, float_status *status);
 float128 float128_silence_nan(float128, float_status *status);

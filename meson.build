@@ -52,7 +52,8 @@ qapi_trace_events = []
 bsd_oses = ['gnu/kfreebsd', 'freebsd', 'netbsd', 'openbsd', 'dragonfly', 'darwin']
 supported_oses = ['windows', 'freebsd', 'netbsd', 'openbsd', 'darwin', 'sunos', 'linux', 'emscripten']
 supported_cpus = ['ppc', 'ppc64', 's390x', 'riscv32', 'riscv64', 'x86', 'x86_64',
-  'arm', 'aarch64', 'loongarch64', 'mips64', 'sparc64', 'wasm32']
+  'arm', 'aarch64', 'loongarch64', 'mips64', 'sparc64', 'wasm32',
+  'tachyum']
 
 cpu = host_machine.cpu_family()
 
@@ -303,6 +304,8 @@ elif cpu == 'riscv64'
   kvm_targets = ['riscv64-softmmu']
 elif cpu == 'loongarch64'
   kvm_targets = ['loongarch64-softmmu']
+elif cpu in ['tachyum']
+  kvm_targets = ['tachyum-softmmu']
 else
   kvm_targets = []
 endif
@@ -3287,6 +3290,7 @@ disassemblers = {
   's390' : ['CONFIG_S390_DIS'],
   'sh4' : ['CONFIG_SH4_DIS'],
   'sparc' : ['CONFIG_SPARC_DIS'],
+  'tachyum' : ['CONFIG_TACHYUM_DIS'],
   'xtensa' : ['CONFIG_XTENSA_DIS'],
   'loongarch' : ['CONFIG_LOONGARCH_DIS'],
 }
@@ -3671,6 +3675,7 @@ if have_system
     'hw/sparc',
     'hw/sparc64',
     'hw/ssi',
+    'hw/tachyum',
     'hw/timer',
     'hw/tpm',
     'hw/uefi',
@@ -3707,6 +3712,7 @@ if have_system or have_user
     'target/s390x',
     'target/s390x/kvm',
     'target/sparc',
+    'target/tachyum',
   ]
 endif
 

@@ -117,6 +117,8 @@ typedef struct {
 /*
  * Software neural-network floating-point types.
  */
+typedef uint8_t  bfloat8;
+typedef uint8_t  hfloat8;
 typedef uint16_t bfloat16;
 
 /*
@@ -392,6 +394,21 @@ typedef struct float_status {
     FloatFTZDetection ftz_detection;
     /* should denormalised inputs go to zero and set input_denormal_flushed? */
     bool flush_inputs_to_zero;
+    /*
+     * Should the round-to-int and float-to-int operations report
+     * float_flag_input_denormal_used for denormal inputs (with a negative
+     * denormal converted to unsigned handled specially)?  By default
+     * denormal inputs round/convert like normals with no denormal-use
+     * indication.  Tachyum sets this.
+     */
+    bool input_denormal_used_int_cvt;
+    /*
+     * Should float-to-int conversion of a NaN yield the sign-selected
+     * min/max with float_flag_invalid_cvti (i.e. treat the NaN like an
+     * infinity of its sign) rather than the default max with
+     * float_flag_invalid?  Tachyum sets this.
+     */
+    bool nan_int_cvt_like_inf;
     bool default_nan_mode;
     /*
      * The pattern to use for the default NaN. Here the high bit specifies

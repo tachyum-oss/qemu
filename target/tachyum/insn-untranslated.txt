@@ -1,0 +1,250 @@
+# Opcodes from the INSN_* enum in tachyum-opc-generated.h that
+# tachyum_insn_init_translation_table() deliberately does not register.
+#
+# check-translate-table.sh diffs the enum against the table and fails the build
+# on any opcode that is in neither.  The list is kept exact -- an entry that
+# gains a translator, or that disappears from the enum after a binutils sync,
+# is reported as well, so a stale line cannot go unnoticed.
+#
+# Adding a line here is a decision to leave an instruction untranslatable: it
+# faults as an unimplemented opcode if a guest ever executes it (#353/#422).
+# Prefer writing the translator.
+#
+# One name per line, "#" starts a comment.
+
+# --- not instructions -----------------------------------------------------
+# Extended-immediate prefix words.  Consumed by the decoder to widen the
+# following instruction's immediate; they never reach the dispatch table.
+XIMM
+XIMM_EQL
+XIMM_EQW
+XIMM_LTL
+XIMM_LTW
+XIMM_NEL
+XIMM_NEW
+XIMM_P
+XIMM_PV
+XIMM_RSV12
+XIMM_RSV13
+XIMM_RSV14
+XIMM_RSV15
+XIMM_SXI
+XIMM_XI
+XIMM_ZXI
+
+# Simulator-internal opcodes carried by the generated header.  Referenced
+# nowhere in this tree; no encoding a guest can produce.
+STACK_INSN
+OOM_FETCH_INSN
+
+# --- calls and returns ----------------------------------------------------
+# 8-byte-form call/return and the jsrw family.  The matching jmpw* forms are
+# translated; these are not.
+JSR8
+JSRW
+JSRWPC
+JSRWR
+JSRWS
+JSRWSXI
+JSRWXI
+JSRWZ
+JSRWZXI
+RET8
+
+# --- matrix ---------------------------------------------------------------
+# Matrix load/store/multiply-add forms with no translator.  See
+# matrix_helper.c for the subset that is implemented; matrix ops are
+# VLEN==1024 only (#405).
+MLD16HT_1
+MLD16HT_2
+MLD16HT_4
+MLD16HT_8
+MLD16H_1
+MLD16H_2
+MLD16H_4
+MLD16H_8
+MLD16TQ_1
+MLDA16
+MLDA16T_1
+MLDA16T_2
+MLDA16T_4
+MLDA16T_8
+MLDA32
+MLDA32T_1
+MLDA32T_2
+MLDA32T_4
+MLDA32T_8
+MLDA8
+MLDA8T_1
+MLDA8T_2
+MLDA8T_4
+MLDA8T_8
+MMADDH_K_OF_OF_F
+MMADDH_K_OF_OG_F
+MMADDH_K_OG_OF_F
+MMADDH_K_OG_OG_F
+MMADDH_OF_OF_F
+MMADDH_OF_OG_F
+MMADDH_OG_OF_F
+MMADDH_OG_OG_F
+MMADD_F4
+MMADD_K_F4
+MMADD_K_OF_OF_F
+MMADD_K_OF_OG_F
+MMADD_K_OG_OF_F
+MMADD_K_OG_OG_F
+MMADD_OF_OF_F
+MMADD_OF_OG_F
+MMADD_OG_OF_F
+MMADD_OG_OG_F
+MST16HT_1
+MST16HT_2
+MST16HT_4
+MST16HT_8
+MST16H_1
+MST16H_2
+MST16H_4
+MST16H_8
+MST16TQ_1
+MSTA16
+MSTA16T_1
+MSTA16T_2
+MSTA16T_4
+MSTA16T_8
+MSTA32
+MSTA32T_1
+MSTA32T_2
+MSTA32T_4
+MSTA32T_8
+MSTA8
+MSTA8T_1
+MSTA8T_2
+MSTA8T_4
+MSTA8T_8
+
+# --- transactional load-locked / store-conditional ------------------------
+# lldt/lldat/stct/strct and their "k" variants.
+LLDATK_B
+LLDATK_H
+LLDATK_L
+LLDATK_W
+LLDAT_B
+LLDAT_H
+LLDAT_L
+LLDAT_W
+LLDTK_B
+LLDTK_H
+LLDTK_L
+LLDTK_W
+LLDT_B
+LLDT_H
+LLDT_L
+LLDT_W
+STCTK_B
+STCTK_H
+STCTK_L
+STCTK_W
+STCT_B
+STCT_H
+STCT_L
+STCT_W
+STRCTK_B
+STRCTK_H
+STRCTK_L
+STRCTK_W
+STRCT_B
+STRCT_H
+STRCT_L
+STRCT_W
+
+# --- vector memory --------------------------------------------------------
+# Strided/equal-compare loads and stores (vldse/vldsne/vstse/vstsne),
+# non-faulting stores (vstnf), and the PC-relative 256-bit forms.
+VLD256_B_PC
+VLD256_H_PC
+VLD256_L_PC
+VLD256_W_PC
+VLDA256_V_PC
+VLDSE_B
+VLDSE_H
+VLDSE_L
+VLDSE_W
+VLDSNE_B
+VLDSNE_H
+VLDSNE_L
+VLDSNE_W
+VST256_PC_B
+VST256_PC_H
+VST256_PC_L
+VST256_PC_W
+VSTA256_PC_V
+VSTNF1
+VSTNF2
+VSTNF4
+VSTNF8
+VSTSE_B
+VSTSE_H
+VSTSE_L
+VSTSE_W
+VSTSNE_B
+VSTSNE_H
+VSTSNE_L
+VSTSNE_W
+
+# --- FP clamp and fixup ---------------------------------------------------
+# Scalar and vector fclmp/fclmpo/fclmpz and ffixup, bf/f/d.
+FCLMPO_BF
+FCLMPO_D
+FCLMPO_F
+FCLMPZ_BF
+FCLMPZ_D
+FCLMPZ_F
+FCLMP_BF
+FCLMP_D
+FCLMP_F
+FFIXUP_BF
+FFIXUP_D
+FFIXUP_F
+VCLMPO_BF
+VCLMPO_D
+VCLMPO_F
+VCLMPZ_BF
+VCLMPZ_D
+VCLMPZ_F
+VCLMP_BF
+VCLMP_D
+VCLMP_F
+VFIXUP_BF
+VFIXUP_D
+VFIXUP_F
+
+# --- crypto ---------------------------------------------------------------
+# Galois-field and ECC vector ops.  crypto_helper.c covers the rest.
+VGFAT
+VGFIT
+VGFMUL
+VKECC
+
+# --- vector scalar-product ------------------------------------------------
+# Mixed signed/unsigned widening dot-product forms.
+VSPRODS2_1
+VSPRODS4_2
+VSPRODS8_4
+VSPRODUS2_1
+VSPRODUS4_2
+VSPRODUS8_4
+
+# --- privileged / system --------------------------------------------------
+# halt, itb/dtb TLB maintenance, rsm.
+DTB
+HALT
+ITB
+RSM
+
+# --- prefetch -------------------------------------------------------------
+# The prefl*/prefw/vpref* forms are registered as no-ops; these are not
+# registered at all.
+PREFIL1
+PREFIL2
+PREFIL3
+PREFINT

@@ -489,7 +489,9 @@ const QEMULogItem qemu_log_items[] = {
       "show micro ops before plugin injection" },
 #endif
     { CPU_LOG_INT, "int",
-      "show interrupts/exceptions in short format" },
+      "show interrupts in short format" },
+    { CPU_LOG_EXCP, "excp",
+      "show exceptions in short format" },
     { CPU_LOG_EXEC, "exec",
       "show trace before each executed TB (lots of logs)" },
     { CPU_LOG_TB_CPU, "cpu",

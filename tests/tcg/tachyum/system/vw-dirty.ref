@@ -1,0 +1,21 @@
+vadd1 v2 p0: ok
+vadd1 v2 p2: ok
+vadd1 v1 p0: ok
+vadd1 v1 p2: ok
+pand p2: ok
+pand p1: ok
+xvamadd_f v2 p0: ok
+vadd1 v2 p2 empty: ok
+illop: ok (faulted as expected, vector 7)
+vadd1 v2 p2 after fault: ok
+vw-dirty: preamble 0 of 10 cases failed
+vw-dirty: note -- for roughly 1002 of the 3028 predicated entries the m0 designator re-decodes the word to a scalar sibling instruction, so an iname on an m0 line names the encoding tested, not necessarily the instruction that executed
+vw-dirty: fault p0: 222
+vw-dirty: fault p2: 112
+vw-dirty: fault p2-empty: 104
+vw-dirty: fault m2: 112
+vw-dirty: fault m2-empty: 104
+vw-dirty: fault m0: 104
+vw-dirty: legend -- 'fail' below is the only defect signal; the instruction, case, fault and skip counts move legitimately with an opcode-table re-sync, in which case regenerate this reference (see tests/tcg/tachyum/Makefile.softmmu-target)
+vw-dirty: 4593 instructions, 39466 cases
+vw-dirty: 38708 pass, 0 fail, 758 fault, 0 skip

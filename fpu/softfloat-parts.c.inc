@@ -227,11 +227,16 @@ static void partsN(canonicalize)(FloatPartsN *p, float_status *status,
             p->exp = fmt->frac_shift - fmt->exp_bias
                    - shift + !has_pseudo_denormals;
         }
-    } else if (likely(p->exp < fmt->exp_max) || fmt->arm_althp) {
-        p->cls = float_class_normal;
-        p->exp -= fmt->exp_bias;
-        frac_shl(p, fmt->frac_shift);
-        p->frac_hi |= DECOMPOSED_IMPLICIT_BIT;
+    } else if (likely(p->exp < fmt->exp_max) || fmt->arm_althp || fmt->finite_nan) {
+        if (fmt->finite_nan && p->exp == fmt->exp_max && p->frac_hi == (1ull << fmt->frac_size) - 1) {
+            frac_shl(p, fmt->frac_shift);
+            p->cls = float_class_qnan;
+        } else {
+            p->cls = float_class_normal;
+            p->exp -= fmt->exp_bias;
+            frac_shl(p, fmt->frac_shift);
+            p->frac_hi |= DECOMPOSED_IMPLICIT_BIT;
+        }
     } else if (likely(frac_eqz(p))) {
         p->cls = float_class_inf;
     } else {
@@ -322,6 +327,13 @@ static void partsN(uncanon_normal)(FloatPartsN *p, float_status *s,
                 exp = exp_max;
                 frac_allones(p);
                 p->frac_lo &= ~round_mask;
+            }
+        } else if (fmt->finite_nan) {
+            if (unlikely(exp > exp_max || (exp == exp_max && p->frac_lo == ~round_mask))) {
+                /* Overflow.  Return NaN like PyTorch.  */
+                flags = float_flag_invalid;
+                exp = exp_max;
+                p->frac_lo = ~round_mask;
             }
         } else if (unlikely(exp >= exp_max)) {
             flags |= float_flag_overflow;
@@ -437,13 +449,22 @@ static void partsN(uncanon)(FloatPartsN *p, float_status *s,
         case float_class_inf:
             g_assert(!fmt->arm_althp);
             p->exp = fmt->exp_max;
-            frac_clear(p);
+            if (fmt->finite_nan) {
+                /* No infinity encoding, return NaN like PyTorch. */
+                p->frac_hi = (1ull << fmt->frac_size) - 1;
+            } else {
+                frac_clear(p);
+            }
             return;
         case float_class_qnan:
         case float_class_snan:
             g_assert(!fmt->arm_althp);
             p->exp = fmt->exp_max;
-            frac_shr(p, fmt->frac_shift);
+            if (fmt->finite_nan) {
+                p->frac_hi = (1ull << fmt->frac_size) - 1;
+            } else {
+                frac_shr(p, fmt->frac_shift);
+            }
             return;
         default:
             break;
@@ -1203,8 +1224,12 @@ static void partsN(round_to_int)(FloatPartsN *a, FloatRoundMode rmode,
     case float_class_zero:
     case float_class_inf:
         break;
-    case float_class_normal:
     case float_class_denormal:
+        if (s->input_denormal_used_int_cvt) {
+            float_raise(float_flag_input_denormal_used, s);
+        }
+        /* fall through */
+    case float_class_normal:
         if (parts_round_to_int_normal(a, rmode, scale, fmt->frac_size)) {
             float_raise(float_flag_inexact, s);
         }
@@ -1236,10 +1261,12 @@ static int64_t partsN(float_to_sint)(FloatPartsN *p, FloatRoundMode rmode,
         flags |= float_flag_invalid_snan;
         /* fall through */
     case float_class_qnan:
-        flags |= float_flag_invalid;
-        r = max;
-        break;
-
+        if (!s->nan_int_cvt_like_inf) {
+            flags |= float_flag_invalid;
+            r = max;
+            break;
+        }
+        /* fall through */
     case float_class_inf:
         flags = float_flag_invalid | float_flag_invalid_cvti;
         r = p->sign ? min : max;
@@ -1248,8 +1275,12 @@ static int64_t partsN(float_to_sint)(FloatPartsN *p, FloatRoundMode rmode,
     case float_class_zero:
         return 0;
 
-    case float_class_normal:
     case float_class_denormal:
+        if (s->input_denormal_used_int_cvt) {
+            float_raise(float_flag_input_denormal_used, s);
+        }
+        /* fall through */
+    case float_class_normal:
         /* TODO: N - 2 is frac_size for rounding; could use input fmt. */
         if (parts_round_to_int_normal(p, rmode, scale, N - 2)) {
             flags = float_flag_inexact;
@@ -1304,10 +1335,12 @@ static uint64_t partsN(float_to_uint)(FloatPartsN *p, FloatRoundMode rmode,
         flags |= float_flag_invalid_snan;
         /* fall through */
     case float_class_qnan:
-        flags |= float_flag_invalid;
-        r = max;
-        break;
-
+        if (!s->nan_int_cvt_like_inf) {
+            flags |= float_flag_invalid;
+            r = max;
+            break;
+        }
+        /* fall through */
     case float_class_inf:
         flags = float_flag_invalid | float_flag_invalid_cvti;
         r = p->sign ? 0 : max;
@@ -1316,8 +1349,22 @@ static uint64_t partsN(float_to_uint)(FloatPartsN *p, FloatRoundMode rmode,
     case float_class_zero:
         return 0;
 
-    case float_class_normal:
     case float_class_denormal:
+        if (s->input_denormal_used_int_cvt) {
+            if (p->sign) {
+                if (rmode == float_round_down) {
+                    flags = float_flag_invalid | float_flag_invalid_cvti;
+                } else {
+                    flags = float_flag_input_denormal_used
+                          | float_flag_inexact;
+                }
+                r = 0;
+                break;
+            }
+            float_raise(float_flag_input_denormal_used, s);
+        }
+        /* fall through */
+    case float_class_normal:
         /* TODO: N - 2 is frac_size for rounding; could use input fmt. */
         if (parts_round_to_int_normal(p, rmode, scale, N - 2)) {
             flags = float_flag_inexact;
@@ -1380,8 +1427,12 @@ static int64_t partsN(float_to_sint_modulo)(FloatPartsN *p,
     case float_class_zero:
         return 0;
 
-    case float_class_normal:
     case float_class_denormal:
+        if (s->input_denormal_used_int_cvt) {
+            float_raise(float_flag_input_denormal_used, s);
+        }
+        /* fall through */
+    case float_class_normal:
         /* TODO: N - 2 is frac_size for rounding; could use input fmt. */
         if (parts_round_to_int_normal(p, rmode, 0, N - 2)) {
             flags = float_flag_inexact;
@@ -1495,8 +1546,8 @@ static FloatPartsN *partsN(minmax)(FloatPartsN *a, FloatPartsN *b,
 
     if (unlikely(ab_mask & float_cmask_anynan)) {
         /*
-         * For minNum/maxNum (IEEE 754-2008)
-         * or minimumNumber/maximumNumber (IEEE 754-2019),
+         * For minNum/maxNum/minNumMag/maxNumMag (IEEE 754-2008)
+         * or minimumNumber/maximumNumber/minimumMagnitudeNumber/maximumMagnitudeNumber (IEEE 754-2019),
          * if one operand is a QNaN, and the other
          * operand is numerical, then return numerical argument.
          */
@@ -1511,9 +1562,11 @@ static FloatPartsN *partsN(minmax)(FloatPartsN *a, FloatPartsN *b,
 
         /*
          * In IEEE 754-2019, minNum, maxNum, minNumMag and maxNumMag
-         * are removed and replaced with minimum, minimumNumber, maximum
-         * and maximumNumber.
-         * minimumNumber/maximumNumber behavior for SNaN is changed to:
+         * are removed and replaced with
+         * minimum, minimumMagnitude, minimumNumber, minimumMagnitudeNumber,
+         * maximum, maximumMagnitude, maximumNumber, and maximumMagnitudeNumber.
+         * minimumNumber/minimumMagnitudeNumber/maximumNumber/maximumMagnitudeNumber behavior
+         * for SNaN is changed to:
          *   If both operands are NaNs, a QNaN is returned.
          *   If either operand is a SNaN,
          *   an invalid operation exception is signaled,

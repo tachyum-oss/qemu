@@ -10,4 +10,7 @@
 
 #define TARGET_DEFAULT_STACK_SIZE	80 * 1024 * 1024UL
 
+/* parisc is the one target whose stack grows towards higher addresses. */
+#define TARGET_STACK_GROWS_UP           1
+
 #endif /* HPPA_TARGET_SYSCALL_H */
