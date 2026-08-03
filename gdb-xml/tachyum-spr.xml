@@ -1,0 +1,300 @@
+<?xml version="1.0"?>
+
+<!DOCTYPE feature SYSTEM "gdb-target.dtd">
+<feature name="org.gnu.gdb.tachyum.spr">
+
+  <flags id="fcsr_flags" size="8">
+    <!-- Inexact FP exception control  -->
+    <field name="IE" start="0" end="0"/>
+    <!-- Underflow FP exception control  -->
+    <field name="UE" start="1" end="1"/>
+    <!-- Overflow FP exception control  -->
+    <field name="OE" start="2" end="2"/>
+    <!-- Division by 0 exception control  -->
+    <field name="ZE" start="3" end="3"/>
+    <!-- Invalid result FP exception control  -->
+    <field name="VE" start="4" end="4"/>
+    <!-- Denormal input FP exception control  -->
+    <field name="DE" start="5" end="5"/>
+    <!-- 	Dynamic floating-point rounding mode:
+        0 - Round to nearest, 1 - Round towards positive infinity,
+        2 - Round towards negative infinity, 3 - Round towards zero,
+        4 - Round ties away from zero, 5 - Stochastic rounding mode  -->
+    <field name="RM" start="6" end="8"/>
+    <!-- Saturation mode  -->
+    <field name="S" start="9" end="9"/>
+    <!-- Flush to Zero Option: 0 - Disabled, 1 - Enabled
+        (if denormals occur during computation the hardware will output zero) -->
+    <field name="FTZ" start="10" end="10"/>
+    <!-- Denormals as Zero Option: 0 - Disabled, 1 - Enabled
+        (if denormals occur at the inputs the hardware will consider those inputs as zero) -->
+    <field name="DAZ" start="11" end="11"/>
+    <!-- Inexact FP exception status  -->
+    <field name="I" start="12" end="12"/>
+    <!-- Underflow FP exception status  -->
+    <field name="U" start="13" end="13"/>
+    <!-- Overflow FP exception status  -->
+    <field name="O" start="14" end="14"/>
+    <!-- Division by zero FP exception status  -->
+    <field name="Z" start="15" end="15"/>
+    <!-- Invalid result FP exception status  -->
+    <field name="V" start="16" end="16"/>
+    <!-- Denormal input FP exception status  -->
+    <field name="D" start="17" end="17"/>
+  </flags>
+
+  <!-- PC is always the first one -->
+  <reg name="pc" bitsize="64" type="code_ptr" regnum="72"/>
+  <reg name="kcore" bitsize="64" type="uint64"  regnum="73"/>
+  <reg name="hcore" bitsize="64" type="uint64" />
+  <reg name="kfeat1" bitsize="64" type="uint64" />
+  <reg name="kfeat2" bitsize="64" type="uint64" />
+  <reg name="kfeat3" bitsize="64" type="uint64" />
+  <reg name="csr" bitsize="64" type="uint64" />
+  <reg name="ucsr" bitsize="64" type="uint64" />
+  <reg name="kcsr" bitsize="64" type="uint64" />
+  <reg name="hcsr" bitsize="64" type="uint64" />
+  <reg name="scsr" bitsize="64" type="uint64" />
+  <reg name="udcsr" bitsize="64" type="uint64" />
+  <reg name="kdcsr" bitsize="64" type="uint64" />
+  <reg name="hdcsr" bitsize="64" type="uint64" />
+  <reg name="sdcsr" bitsize="64" type="uint64" />
+  <reg name="fcsr" bitsize="64" type="fcsr_flags" />
+  <reg name="uvcr" bitsize="64" type="uint64" />
+  <reg name="kgcr" bitsize="64" type="uint64" />
+  <reg name="hgcr" bitsize="64" type="uint64" />
+  <reg name="sgcr" bitsize="64" type="uint64" />
+  <reg name="hsvr" bitsize="64" type="uint64" />
+  <reg name="ssvr" bitsize="64" type="uint64" />
+  <reg name="kbpt0" bitsize="64" type="uint64" />
+  <reg name="kbpt1" bitsize="64" type="uint64" />
+  <reg name="kbpt2" bitsize="64" type="uint64" />
+  <reg name="kbpt3" bitsize="64" type="uint64" />
+  <reg name="kwpt0" bitsize="64" type="uint64" />
+  <reg name="kwpt1" bitsize="64" type="uint64" />
+  <reg name="kwpt2" bitsize="64" type="uint64" />
+  <reg name="kwpt3" bitsize="64" type="uint64" />
+  <reg name="kbpctr" bitsize="64" type="uint64" />
+  <reg name="kwpctr" bitsize="64" type="uint64" />
+  <reg name="kdbgst" bitsize="64" type="uint64" />
+  <reg name="kwdt" bitsize="64" type="uint64" />
+  <reg name="kwdtc" bitsize="64" type="uint64" />
+  <reg name="sedbgdtr" bitsize="64" type="uint64" />
+  <reg name="kipu_fcr" bitsize="64" type="uint64" />
+  <reg name="kipu_fsr" bitsize="64" type="uint64" />
+  <reg name="kipu_fva" bitsize="64" type="uint64" />
+  <reg name="kipu_fpa" bitsize="64" type="uint64" />
+  <reg name="kipu_ecr" bitsize="64" type="uint64" />
+  <reg name="kipu_esr" bitsize="64" type="uint64" />
+  <reg name="kipu_emsr" bitsize="64" type="uint64" />
+  <reg name="kipu_eva" bitsize="64" type="uint64" />
+  <reg name="kipu_dva" bitsize="64" type="uint64" />
+  <reg name="kipu_dpa" bitsize="64" type="uint64" />
+  <reg name="kipu_brt" bitsize="64" type="uint64" />
+  <reg name="kipu_pbrt" bitsize="64" type="uint64" />
+  <reg name="utime" bitsize="64" type="uint64" />
+  <reg name="ktime" bitsize="64" type="uint64" />
+  <reg name="htime" bitsize="64" type="uint64" />
+  <reg name="stime" bitsize="64" type="uint64" />
+  <reg name="ktimer" bitsize="64" type="uint64" />
+  <reg name="htimer" bitsize="64" type="uint64" />
+  <reg name="stimer" bitsize="64" type="uint64" />
+  <reg name="ktimeofs" bitsize="64" type="uint64" />
+  <reg name="htimeofs" bitsize="64" type="uint64" />
+  <reg name="stimeofs" bitsize="64" type="uint64" />
+  <reg name="ktimeren" bitsize="64" type="uint64" />
+  <reg name="htimeren" bitsize="64" type="uint64" />
+  <reg name="kmmu" bitsize="64" type="uint64" />
+  <reg name="hmmu" bitsize="64" type="uint64" />
+  <reg name="hkmmu" bitsize="64" type="uint64" />
+  <reg name="hsmmu" bitsize="64" type="uint64" />
+  <reg name="kummu" bitsize="64" type="uint64" />
+  <reg name="hummu" bitsize="64" type="uint64" />
+  <reg name="kmar" bitsize="64" type="uint64" />
+  <reg name="hmar" bitsize="64" type="uint64" />
+  <reg name="kasid" bitsize="64" type="uint64" />
+  <reg name="hgid" bitsize="64" type="uint64" />
+  <reg name="ktp" bitsize="64" type="uint64" />
+  <reg name="htp" bitsize="64" type="uint64" />
+  <reg name="stp" bitsize="64" type="uint64" />
+  <reg name="ktmp0" bitsize="64" type="uint64" />
+  <reg name="htmp0" bitsize="64" type="uint64" />
+  <reg name="stmp0" bitsize="64" type="uint64" />
+  <reg name="rsp" bitsize="64" type="data_ptr" />
+  <reg name="uip" bitsize="64" type="uint64" />
+  <reg name="kip" bitsize="64" type="uint64" />
+  <reg name="hip" bitsize="64" type="uint64" />
+  <reg name="sip" bitsize="64" type="uint64" />
+  <reg name="uifa" bitsize="64" type="uint64" />
+  <reg name="kifa" bitsize="64" type="uint64" />
+  <reg name="hifa" bitsize="64" type="uint64" />
+  <reg name="sifa" bitsize="64" type="uint64" />
+  <reg name="uivt" bitsize="64" type="uint64" />
+  <reg name="kivt" bitsize="64" type="uint64" />
+  <reg name="hivt" bitsize="64" type="uint64" />
+  <reg name="sivt" bitsize="64" type="uint64" />
+  <reg name="uisr" bitsize="64" type="uint64" />
+  <reg name="kisr" bitsize="64" type="uint64" />
+  <reg name="hisr" bitsize="64" type="uint64" />
+  <reg name="sisr" bitsize="64" type="uint64" />
+  <reg name="kreset" bitsize="64" type="uint64" />
+  <reg name="sreset" bitsize="64" type="uint64" />
+  <reg name="hkivt" bitsize="64" type="uint64" />
+  <reg name="uesr" bitsize="64" type="uint64" />
+  <reg name="kesr" bitsize="64" type="uint64" />
+  <reg name="hesr" bitsize="64" type="uint64" />
+  <reg name="sesr" bitsize="64" type="uint64" />
+  <reg name="uirq" bitsize="64" type="uint64" />
+  <reg name="kirq" bitsize="64" type="uint64" />
+  <reg name="hirq" bitsize="64" type="uint64" />
+  <reg name="sirq" bitsize="64" type="uint64" />
+  <reg name="uirql" bitsize="64" type="uint64" />
+  <reg name="kirql" bitsize="64" type="uint64" />
+  <reg name="hirql" bitsize="64" type="uint64" />
+  <reg name="sirql" bitsize="64" type="uint64" />
+  <reg name="uiend" bitsize="64" type="uint64" />
+  <reg name="kiend" bitsize="64" type="uint64" />
+  <reg name="hiend" bitsize="64" type="uint64" />
+  <reg name="siend" bitsize="64" type="uint64" />
+  <reg name="uirqp0" bitsize="64" type="uint64" />
+  <reg name="uirqp1" bitsize="64" type="uint64" />
+  <reg name="uirqp2" bitsize="64" type="uint64" />
+  <reg name="uirqp3" bitsize="64" type="uint64" />
+  <reg name="kirqp0" bitsize="64" type="uint64" />
+  <reg name="kirqp1" bitsize="64" type="uint64" />
+  <reg name="kirqp2" bitsize="64" type="uint64" />
+  <reg name="kirqp3" bitsize="64" type="uint64" />
+  <reg name="hirqp0" bitsize="64" type="uint64" />
+  <reg name="hirqp1" bitsize="64" type="uint64" />
+  <reg name="hirqp2" bitsize="64" type="uint64" />
+  <reg name="hirqp3" bitsize="64" type="uint64" />
+  <reg name="sirqp0" bitsize="64" type="uint64" />
+  <reg name="sirqp1" bitsize="64" type="uint64" />
+  <reg name="sirqp2" bitsize="64" type="uint64" />
+  <reg name="sirqp3" bitsize="64" type="uint64" />
+  <reg name="uirqlm" bitsize="64" type="uint64" />
+  <reg name="kirqlm" bitsize="64" type="uint64" />
+  <reg name="hirqlm" bitsize="64" type="uint64" />
+  <reg name="sirqlm" bitsize="64" type="uint64" />
+  <reg name="utimec" bitsize="64" type="uint64" />
+  <reg name="ktimec" bitsize="64" type="uint64" />
+  <reg name="htimec" bitsize="64" type="uint64" />
+  <reg name="stimec" bitsize="64" type="uint64" />
+  <reg name="kperfc" bitsize="64" type="uint64" />
+  <reg name="hperfc" bitsize="64" type="uint64" />
+  <reg name="kicmcr" bitsize="64" type="uint64" />
+  <reg name="hicmcr" bitsize="64" type="uint64" />
+  <reg name="sicmcr" bitsize="64" type="uint64" />
+  <reg name="kierrc" bitsize="64" type="uint64" />
+  <reg name="hierrc" bitsize="64" type="uint64" />
+  <reg name="sierrc" bitsize="64" type="uint64" />
+  <reg name="kitcr" bitsize="64" type="uint64" />
+  <reg name="hitcr" bitsize="64" type="uint64" />
+  <reg name="sitcr" bitsize="64" type="uint64" />
+  <reg name="kie0cr" bitsize="64" type="uint64" />
+  <reg name="hie0cr" bitsize="64" type="uint64" />
+  <reg name="sie0cr" bitsize="64" type="uint64" />
+  <reg name="kie1cr" bitsize="64" type="uint64" />
+  <reg name="hie1cr" bitsize="64" type="uint64" />
+  <reg name="sie1cr" bitsize="64" type="uint64" />
+  <reg name="kipicr" bitsize="64" type="uint64" />
+  <reg name="hipicr" bitsize="64" type="uint64" />
+  <reg name="kpmec0" bitsize="64" type="uint64" />
+  <reg name="kpmec1" bitsize="64" type="uint64" />
+  <reg name="kpmec2" bitsize="64" type="uint64" />
+  <reg name="kpmec3" bitsize="64" type="uint64" />
+  <reg name="kpmgc" bitsize="64" type="uint64" />
+  <reg name="kpmgs" bitsize="64" type="uint64" />
+  <reg name="kpmfc" bitsize="64" type="uint64" />
+  <reg name="kpmed0" bitsize="64" type="uint64" />
+  <reg name="kpmed1" bitsize="64" type="uint64" />
+  <reg name="kpmed2" bitsize="64" type="uint64" />
+  <reg name="kpmed3" bitsize="64" type="uint64" />
+  <reg name="kpmf_ref_clock" bitsize="64" type="uint64" />
+  <reg name="kpmf_cpu_cycles" bitsize="64" type="uint64" />
+  <reg name="kpmf_instructions" bitsize="64" type="uint64" />
+  <reg name="mcr_capability" bitsize="64" type="uint64" />
+  <reg name="mcr_status" bitsize="64" type="uint64" />
+  <reg name="mcr_control" bitsize="64" type="uint64" />
+  <reg name="mcr_local" bitsize="64" type="uint64" />
+  <reg name="umcr_tst0" bitsize="64" type="uint64" />
+  <reg name="umcr_tst1" bitsize="64" type="uint64" />
+  <reg name="kmcr_tst0" bitsize="64" type="uint64" />
+  <reg name="kmcr_tst1" bitsize="64" type="uint64" />
+  <reg name="hmcr_tst0" bitsize="64" type="uint64" />
+  <reg name="hmcr_tst1" bitsize="64" type="uint64" />
+  <reg name="smcr_tst0" bitsize="64" type="uint64" />
+  <reg name="smcr_tst1" bitsize="64" type="uint64" />
+  <reg name="mcr0_control" bitsize="64" type="uint64" />
+  <reg name="mcr0_status" bitsize="64" type="uint64" />
+  <reg name="mcr0_address" bitsize="64" type="uint64" />
+  <reg name="mcr0_addr_info" bitsize="64" type="uint64" />
+  <reg name="mcr0_corrected" bitsize="64" type="uint64" />
+  <reg name="mcr1_control" bitsize="64" type="uint64" />
+  <reg name="mcr1_status" bitsize="64" type="uint64" />
+  <reg name="mcr1_address" bitsize="64" type="uint64" />
+  <reg name="mcr1_addr_info" bitsize="64" type="uint64" />
+  <reg name="mcr1_corrected" bitsize="64" type="uint64" />
+  <reg name="mcr2_control" bitsize="64" type="uint64" />
+  <reg name="mcr2_status" bitsize="64" type="uint64" />
+  <reg name="mcr2_address" bitsize="64" type="uint64" />
+  <reg name="mcr2_addr_info" bitsize="64" type="uint64" />
+  <reg name="mcr2_corrected" bitsize="64" type="uint64" />
+  <reg name="mcr2_injc0" bitsize="64" type="uint64" />
+  <reg name="mcr2_injc1" bitsize="64" type="uint64" />
+  <reg name="mcr2_injs" bitsize="64" type="uint64" />
+  <reg name="mcr3_control" bitsize="64" type="uint64" />
+  <reg name="mcr3_status" bitsize="64" type="uint64" />
+  <reg name="mcr3_address" bitsize="64" type="uint64" />
+  <reg name="mcr3_addr_info" bitsize="64" type="uint64" />
+  <reg name="mcr3_corrected" bitsize="64" type="uint64" />
+  <reg name="mcr4_control" bitsize="64" type="uint64" />
+  <reg name="mcr4_status" bitsize="64" type="uint64" />
+  <reg name="mcr4_address" bitsize="64" type="uint64" />
+  <reg name="mcr4_addr_info" bitsize="64" type="uint64" />
+  <reg name="mcr4_corrected" bitsize="64" type="uint64" />
+  <reg name="mcr5_control" bitsize="64" type="uint64" />
+  <reg name="mcr5_status" bitsize="64" type="uint64" />
+  <reg name="mcr5_address" bitsize="64" type="uint64" />
+  <reg name="mcr5_addr_info" bitsize="64" type="uint64" />
+  <reg name="mcr5_corrected" bitsize="64" type="uint64" />
+  <reg name="uptbm0" bitsize="64" type="uint64" />
+  <reg name="kptbm0" bitsize="64" type="uint64" />
+  <reg name="hptbm0" bitsize="64" type="uint64" />
+  <reg name="uptbm1" bitsize="64" type="uint64" />
+  <reg name="kptbm1" bitsize="64" type="uint64" />
+  <reg name="hptbm1" bitsize="64" type="uint64" />
+  <reg name="uptbm2" bitsize="64" type="uint64" />
+  <reg name="kptbm2" bitsize="64" type="uint64" />
+  <reg name="hptbm2" bitsize="64" type="uint64" />
+  <reg name="uptbm3" bitsize="64" type="uint64" />
+  <reg name="kptbm3" bitsize="64" type="uint64" />
+  <reg name="hptbm3" bitsize="64" type="uint64" />
+  <reg name="uxip" bitsize="64" type="uint64" />
+  <reg name="kxip" bitsize="64" type="uint64" />
+  <reg name="hxip" bitsize="64" type="uint64" />
+  <reg name="sxip" bitsize="64" type="uint64" />
+  <reg name="uxifa" bitsize="64" type="uint64" />
+  <reg name="kxifa" bitsize="64" type="uint64" />
+  <reg name="hxifa" bitsize="64" type="uint64" />
+  <reg name="sxifa" bitsize="64" type="uint64" />
+  <reg name="uxisr" bitsize="64" type="uint64" />
+  <reg name="kxisr" bitsize="64" type="uint64" />
+  <reg name="hxisr" bitsize="64" type="uint64" />
+  <reg name="sxisr" bitsize="64" type="uint64" />
+  <reg name="uxcsr" bitsize="64" type="uint64" />
+  <reg name="kxcsr" bitsize="64" type="uint64" />
+  <reg name="hxcsr" bitsize="64" type="uint64" />
+  <reg name="sxcsr" bitsize="64" type="uint64" />
+  <reg name="uxdcsr" bitsize="64" type="uint64" />
+  <reg name="kxdcsr" bitsize="64" type="uint64" />
+  <reg name="hxdcsr" bitsize="64" type="uint64" />
+  <reg name="sxdcsr" bitsize="64" type="uint64" />
+  <reg name="kuart0" bitsize="64" type="uint64" />
+  <reg name="kuartp0" bitsize="64" type="uint64" />
+  <reg name="kuart1" bitsize="64" type="uint64" />
+  <reg name="kuartp1" bitsize="64" type="uint64" />
+  <reg name="kfver" bitsize="64" type="uint64" />
+  <reg name="kinst" bitsize="64" type="uint64" />
+  <reg name="kinsu" bitsize="64" type="uint64" />
+</feature>

@@ -198,3 +198,26 @@ foreach test_name, extra: tests
        priority: slow_tests.get(test_name, 30),
        suite: ['unit'])
 endforeach
+
+# The Tachyum PMU model is target-specific code, so unlike everything above it
+# has to be compiled with the target's own defines.  It is driven directly with
+# synthetic events, which is why generator.c is not in the source list -- the
+# test supplies its own event_generator_t_constructor().
+if 'tachyum-softmmu' in target_dirs
+  tachyum_pmu_test = executable('test-tachyum-pmu',
+    ['test-tachyum-pmu.c',
+     meson.project_source_root() / 'target/tachyum/pmu/pmu.c',
+     meson.project_source_root() / 'target/tachyum/pmu/counter.c',
+     genh],
+    dependencies: [qemuutil],
+    include_directories: [include_directories('../../target/tachyum')],
+    c_args: ['-DCOMPILING_PER_TARGET',
+             '-DCONFIG_TARGET="tachyum-softmmu-config-target.h"'])
+
+  test('test-tachyum-pmu', tachyum_pmu_test,
+       env: test_env,
+       args: ['--tap', '-k'],
+       protocol: 'tap',
+       timeout: 30,
+       suite: ['unit'])
+endif

@@ -121,6 +121,18 @@ static inline void set_float_ftz_detection(FloatFTZDetection d,
     status->ftz_detection = d;
 }
 
+static inline void set_float_input_denormal_used_int_cvt(bool val,
+                                                         float_status *status)
+{
+    status->input_denormal_used_int_cvt = val;
+}
+
+static inline void set_float_nan_int_cvt_like_inf(bool val,
+                                                  float_status *status)
+{
+    status->nan_int_cvt_like_inf = val;
+}
+
 static inline void set_default_nan_mode(bool val, float_status *status)
 {
     status->default_nan_mode = val;

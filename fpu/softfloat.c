@@ -533,7 +533,9 @@ typedef struct {
  * The following optional modifiers are available:
  *   arm_althp: handle ARM Alternative Half Precision
  *   has_explicit_bit: has an explicit integer bit; this affects whether
- *   the float_status floatx80_behaviour handling applies
+ *     the float_status floatx80_behaviour handling applies
+ *   finite_nan: finite value encodings only, no infinity + nan value encodings
+ *     differ from the IEEE spec (like fn suffix in PyTorch's float8_e4m3fn type)
  */
 typedef struct {
     int exp_size;
@@ -544,6 +546,7 @@ typedef struct {
     int frac_shift;
     bool arm_althp;
     bool has_explicit_bit;
+    bool finite_nan;
     uint64_t round_mask;
 } FloatFmt;
 
@@ -559,6 +562,15 @@ typedef struct {
     .frac_size      = F,                                \
     .frac_shift     = (-F - 1) & 63,                    \
     .round_mask     = (1ull << ((-F - 1) & 63)) - 1
+
+static const FloatFmt bfloat8_params = {
+    FLOAT_PARAMS(5, 2)
+};
+
+static const FloatFmt hfloat8_params = {
+    FLOAT_PARAMS(4, 3),
+    .finite_nan = true
+};
 
 static const FloatFmt float16_params = {
     FLOAT_PARAMS(5, 10)
@@ -612,6 +624,16 @@ static void unpack_raw64(FloatParts64 *r, const FloatFmt *fmt, uint64_t raw)
         .exp = extract64(raw, f_size, e_size),
         .frac = extract64(raw, 0, f_size)
     };
+}
+
+static void QEMU_FLATTEN bfloat8_unpack_raw(FloatParts64 *p, bfloat8 f)
+{
+    unpack_raw64(p, &bfloat8_params, f);
+}
+
+static void QEMU_FLATTEN hfloat8_unpack_raw(FloatParts64 *p, hfloat8 f)
+{
+    unpack_raw64(p, &hfloat8_params, f);
 }
 
 static void QEMU_FLATTEN float16_unpack_raw(FloatParts64 *p, float16 f)
@@ -669,6 +691,16 @@ static uint64_t pack_raw64(const FloatParts64 *p, const FloatFmt *fmt)
     ret = deposit64(ret, f_size, e_size, p->exp);
     ret = deposit64(ret, 0, f_size, p->frac);
     return ret;
+}
+
+static float16 QEMU_FLATTEN bfloat8_pack_raw(const FloatParts64 *p)
+{
+    return pack_raw64(p, &bfloat8_params);
+}
+
+static float16 QEMU_FLATTEN hfloat8_pack_raw(const FloatParts64 *p)
+{
+    return pack_raw64(p, &hfloat8_params);
 }
 
 static float16 QEMU_FLATTEN float16_pack_raw(const FloatParts64 *p)
@@ -1662,6 +1694,20 @@ static const uint16_t rsqrt_tab[128] = {
  * Pack/unpack routines with a specific FloatFmt.
  */
 
+static void bfloat8_unpack_canonical(FloatParts64 *p, bfloat8 f,
+                                     float_status *s)
+{
+    bfloat8_unpack_raw(p, f);
+    parts_canonicalize(p, s, &bfloat8_params);
+}
+
+static void hfloat8_unpack_canonical(FloatParts64 *p, hfloat8 f,
+                                     float_status *s)
+{
+    hfloat8_unpack_raw(p, f);
+    parts_canonicalize(p, s, &hfloat8_params);
+}
+
 static void float16a_unpack_canonical(FloatParts64 *p, float16 f,
                                       float_status *s, const FloatFmt *params)
 {
@@ -1680,6 +1726,20 @@ static void bfloat16_unpack_canonical(FloatParts64 *p, bfloat16 f,
 {
     bfloat16_unpack_raw(p, f);
     parts_canonicalize(p, s, &bfloat16_params);
+}
+
+static bfloat8 bfloat8_round_pack_canonical(FloatParts64 *p,
+                                            float_status *s)
+{
+    parts_uncanon(p, s, &bfloat8_params);
+    return bfloat8_pack_raw(p);
+}
+
+static hfloat8 hfloat8_round_pack_canonical(FloatParts64 *p,
+                                            float_status *s)
+{
+    parts_uncanon(p, s, &hfloat8_params);
+    return hfloat8_pack_raw(p);
 }
 
 static float16 float16a_round_pack_canonical(FloatParts64 *p,
@@ -2910,6 +2970,42 @@ float32 float64_to_float32(float64 a, float_status *s)
     return float32_round_pack_canonical(&p, s);
 }
 
+bfloat16 bfloat8_to_bfloat16(bfloat8 a, float_status *s)
+{
+    FloatParts64 p;
+
+    bfloat8_unpack_canonical(&p, a, s);
+    parts_float_to_float(&p, s);
+    return bfloat16_round_pack_canonical(&p, s);
+}
+
+bfloat16 hfloat8_to_bfloat16(hfloat8 a, float_status *s)
+{
+    FloatParts64 p;
+
+    hfloat8_unpack_canonical(&p, a, s);
+    parts_float_to_float(&p, s);
+    return bfloat16_round_pack_canonical(&p, s);
+}
+
+bfloat8 bfloat16_to_bfloat8(bfloat16 a, float_status *s)
+{
+    FloatParts64 p;
+
+    bfloat16_unpack_canonical(&p, a, s);
+    parts_float_to_float(&p, s);
+    return bfloat8_round_pack_canonical(&p, s);
+}
+
+hfloat8 bfloat16_to_hfloat8(bfloat16 a, float_status *s)
+{
+    FloatParts64 p;
+
+    bfloat16_unpack_canonical(&p, a, s);
+    parts_float_to_float(&p, s);
+    return hfloat8_round_pack_canonical(&p, s);
+}
+
 float32 bfloat16_to_float32(bfloat16 a, float_status *s)
 {
     FloatParts64 p;
@@ -2935,6 +3031,42 @@ bfloat16 float32_to_bfloat16(float32 a, float_status *s)
     float32_unpack_canonical(&p, a, s);
     parts_float_to_float(&p, s);
     return bfloat16_round_pack_canonical(&p, s);
+}
+
+float32 bfloat8_to_float32(bfloat8 a, float_status *s)
+{
+    FloatParts64 p;
+
+    bfloat8_unpack_canonical(&p, a, s);
+    parts_float_to_float(&p, s);
+    return float32_round_pack_canonical(&p, s);
+}
+
+float32 hfloat8_to_float32(hfloat8 a, float_status *s)
+{
+    FloatParts64 p;
+
+    hfloat8_unpack_canonical(&p, a, s);
+    parts_float_to_float(&p, s);
+    return float32_round_pack_canonical(&p, s);
+}
+
+bfloat8 float32_to_bfloat8(float32 a, float_status *s)
+{
+    FloatParts64 p;
+
+    float32_unpack_canonical(&p, a, s);
+    parts_float_to_float(&p, s);
+    return bfloat8_round_pack_canonical(&p, s);
+}
+
+hfloat8 float32_to_hfloat8(float32 a, float_status *s)
+{
+    FloatParts64 p;
+
+    float32_unpack_canonical(&p, a, s);
+    parts_float_to_float(&p, s);
+    return hfloat8_round_pack_canonical(&p, s);
 }
 
 bfloat16 float64_to_bfloat16(float64 a, float_status *s)
@@ -4396,14 +4528,16 @@ static float128 float128_minmax(float128 a, float128 b,
     { return type##_minmax(a, b, s, flags); }
 
 #define MINMAX_2(type) \
-    MINMAX_1(type, max, 0)                                                \
-    MINMAX_1(type, maxnum, minmax_isnum)                                  \
-    MINMAX_1(type, maxnummag, minmax_isnum | minmax_ismag)                \
-    MINMAX_1(type, maximum_number, minmax_isnumber)                       \
-    MINMAX_1(type, min, minmax_ismin)                                     \
-    MINMAX_1(type, minnum, minmax_ismin | minmax_isnum)                   \
-    MINMAX_1(type, minnummag, minmax_ismin | minmax_isnum | minmax_ismag) \
-    MINMAX_1(type, minimum_number, minmax_ismin | minmax_isnumber)        \
+    MINMAX_1(type, max, 0)                                                                  \
+    MINMAX_1(type, maxnum, minmax_isnum)                                                    \
+    MINMAX_1(type, maxnummag, minmax_isnum | minmax_ismag)                                  \
+    MINMAX_1(type, maximum_number, minmax_isnumber)                                         \
+    MINMAX_1(type, maximum_magnitude_number, minmax_isnumber | minmax_ismag)                \
+    MINMAX_1(type, min, minmax_ismin)                                                       \
+    MINMAX_1(type, minnum, minmax_ismin | minmax_isnum)                                     \
+    MINMAX_1(type, minnummag, minmax_ismin | minmax_isnum | minmax_ismag)                   \
+    MINMAX_1(type, minimum_number, minmax_ismin | minmax_isnumber)                          \
+    MINMAX_1(type, minimum_magnitude_number, minmax_ismin | minmax_isnumber | minmax_ismag) \
 
 MINMAX_2(float16)
 MINMAX_2(bfloat16)

@@ -192,6 +192,11 @@ typedef struct mips_elf_abiflags_v0 {
 
 #define EM_LOONGARCH        258 /* LoongArch */
 
+#define EM_TACHYUM          261     /* Tachyum */
+
+/* Tachyum e_flags, from binutils include/elf/tachyum.h. */
+#define EF_TACHYUM_REGISTER_ABI_RW     0x00000001
+
 /*
  * This is an interim value that we will use until the committee comes
  * up with a final number.
@@ -1108,6 +1113,10 @@ typedef struct {
 #define R_X86_64_PC8        15  /* 8 bit sign extended pc relative */
 
 #define R_X86_64_NUM        16
+
+/* Tachyum relocations.  */
+#define R_TACHYUM_JUMP    9
+#define R_TACHYUM_CBRANCH 12
 
 /* Legal values for e_flags field of Elf64_Ehdr.  */
 

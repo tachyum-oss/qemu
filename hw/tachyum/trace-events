@@ -1,0 +1,5 @@
+# See documentation at docs/devel/tracing.rst
+
+# pmu.c
+tachyum_pmu_timer_start(void) "PMU starting timer"
+tachyum_pmu_timer_stop(void) "PMU stopping timer"

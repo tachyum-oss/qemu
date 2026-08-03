@@ -1,0 +1,36 @@
+/* Information about memory operands */
+
+#ifndef TACHYUM_MEMOP_H
+#define TACHYUM_MEMOP_H
+
+// TODO add comments
+
+#define TACHYUM_MEMOP_U8 MO_UB
+
+// We expect aligned access according to the size of element
+#define TACHYUM_MEMOP_U16     (MO_UW | MO_ALIGN)
+#define TACHYUM_MEMOP_U32     (MO_UL | MO_ALIGN)
+#define TACHYUM_MEMOP_U64     (MO_UQ | MO_ALIGN)
+
+#define TACHYUM_MEMOP_U16E    (MO_UW | MO_ALIGN | MO_BSWAP)
+#define TACHYUM_MEMOP_U32E    (MO_UL | MO_ALIGN | MO_BSWAP)
+#define TACHYUM_MEMOP_U64E    (MO_UQ | MO_ALIGN | MO_BSWAP)
+
+#define TACHYUM_MEMOP_PRED    TACHYUM_MEMOP_U32
+#define TACHYUM_MEMOP_ALIGNED_VEC MO_ALIGN_32
+
+#define TACHYUM_MEMOP_ALIGN_VEL_1 MO_UNALN
+
+#define VEC_MEMOP_VEL_ALIGNED 0
+
+#if VEC_MEMOP_VEL_ALIGNED
+  #define TACHYUM_MEMOP_ALIGN_VEL_2 MO_ALIGN_2
+  #define TACHYUM_MEMOP_ALIGN_VEL_4 MO_ALIGN_4
+  #define TACHYUM_MEMOP_ALIGN_VEL_8 MO_ALIGN_8
+#else
+  #define TACHYUM_MEMOP_ALIGN_VEL_2 MO_UNALN
+  #define TACHYUM_MEMOP_ALIGN_VEL_4 MO_UNALN
+  #define TACHYUM_MEMOP_ALIGN_VEL_8 MO_UNALN
+#endif
+
+#endif

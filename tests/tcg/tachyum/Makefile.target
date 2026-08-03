@@ -1,0 +1,235 @@
+# -*- Mode: makefile -*-
+# Tachyum specific tweaks
+#
+# These are Tachyum-instruction-level tests, self-checking against hard-coded
+# ISA-correct expectations (see tests/tcg/tachyum/*.c).  The multiarch glibc
+# suite is opted out for tachyum in tests/tcg/Makefile.target, so only the
+# tests listed here are built.
+
+VPATH += $(SRC_PATH)/tests/tcg/tachyum
+
+TESTS += test-atomic-minmax
+test-atomic-minmax: LDFLAGS += -static
+
+TESTS += test-atomic-fetchop
+test-atomic-fetchop: LDFLAGS += -static
+
+TESTS += test-atomic-cax
+test-atomic-cax: LDFLAGS += -static
+
+# A store-conditional that fails on its reservation still forms and checks the
+# store's address, so an unmapped, read-only or misaligned target faults rather
+# than reporting a quiet failure (#446).
+TESTS += test-stc-fault
+test-stc-fault: LDFLAGS += -static
+
+TESTS += test-xv-fma
+test-xv-fma: LDFLAGS += -static
+
+TESTS += test-vgthr-vsctr
+test-vgthr-vsctr: LDFLAGS += -static
+
+# Gather with the destination aliasing the index vector, faulting mid-vector
+# (#447): the destination may not be committed lane by lane, or the replay
+# after the fault reads indices the faulting run overwrote.
+TESTS += test-vgthr-fault
+test-vgthr-fault: LDFLAGS += -static
+
+TESTS += test-matrix-vl
+test-matrix-vl: LDFLAGS += -static
+
+# mld/mst against a model of the matrix walk, over every mnemonic, element view
+# and predication mode.  The transposed forms are the point: they visit the
+# register elements out of order, so a predicate read that assumes an
+# increasing walk tests the wrong bits (issue #458).
+TESTS += test-matrix-ldst-pred
+test-matrix-ldst-pred: LDFLAGS += -static
+
+TESTS += test-vmulx128
+test-vmulx128: LDFLAGS += -static
+
+TESTS += test-horiz-vl
+test-horiz-vl: LDFLAGS += -static
+
+TESTS += test-zap
+test-zap: LDFLAGS += -static
+
+TESTS += test-utime
+test-utime: LDFLAGS += -static
+
+TESTS += test-masked-store-pred
+test-masked-store-pred: LDFLAGS += -static
+
+# A masked store that faults part-way through must leave guest memory
+# untouched: the ISA has no partial completion, and the restart writes the
+# lanes ahead of the fault twice while the ones behind it are never written
+# (#368).  Arms a guard page under vst/vstd/vsts/mst.
+TESTS += test-masked-store-fault
+test-masked-store-fault: LDFLAGS += -static
+
+TESTS += test-clone-rsp
+test-clone-rsp: CFLAGS += -pthread
+test-clone-rsp: LDFLAGS += -static -pthread
+
+TESTS += test-clone3
+test-clone3: LDFLAGS += -static
+
+TESTS += test-sigreturn
+test-sigreturn: LDFLAGS += -static
+
+TESTS += test-pred-ops
+test-pred-ops: LDFLAGS += -static
+
+TESTS += test-pred-vl
+test-pred-vl: LDFLAGS += -static
+
+TESTS += test-vavg
+test-vavg: LDFLAGS += -static
+
+TESTS += test-vshift-r
+test-vshift-r: LDFLAGS += -static
+
+# Out-of-range shift counts (>= element width) in the per-lane-vector and
+# uimm6-immediate forms: zero fill for vshl/vshr, sign fill for vsar.  The
+# predicated vsar helpers once zero-filled, and the unpredicated immediate
+# path once fed raw out-of-range counts to core TCG's gvec expanders.
+TESTS += test-vshift-oor
+test-vshift-oor: LDFLAGS += -static
+
+TESTS += test-vmask-imm
+test-vmask-imm: LDFLAGS += -static
+
+TESTS += test-vfill-sqc
+test-vfill-sqc: LDFLAGS += -static
+
+TESTS += test-vfp-sign
+test-vfp-sign: LDFLAGS += -static
+
+TESTS += test-vfp-pred
+test-vfp-pred: LDFLAGS += -static
+
+TESTS += test-vfp-simd
+test-vfp-simd: LDFLAGS += -static
+
+# An enabled FP trap through a delegating scalar helper must report the
+# faulting instruction's PC, not a stale one (CHECK()'s GETPC() frame depth;
+# broken in --enable-debug builds when the wrappers still delegated).
+TESTS += test-fp-fault-pc
+test-fp-fault-pc: LDFLAGS += -static
+
+TESTS += test-vsad
+test-vsad: LDFLAGS += -static
+
+# 4-element 8-to-32-bit saturating product-add against a C model: the
+# translator once multiplied lane 3 twice and lane 4 never (#460).
+TESTS += test-vspadd4
+test-vspadd4: LDFLAGS += -static
+
+TESTS += test-illegal-tb-head
+test-illegal-tb-head: LDFLAGS += -static
+
+# Every WR_RD_32z opcode-table entry must leave its GPR destination
+# zero-extended.  Enumerates the opcode table itself, so it compiles the
+# target's headers into the guest binary, the way system/vw-dirty does.
+# -Wno-error: the synced tachyum-opc-generated.h declares static functions
+# it never defines, an always-on warning no -Wno- flag selects.
+TESTS += test-irf-w-canon
+test-irf-w-canon: CFLAGS += -I$(SRC_PATH)/target/tachyum -Wno-error
+test-irf-w-canon: LDFLAGS += -static
+
+TESTS += test-bit-gather-scatter
+test-bit-gather-scatter: LDFLAGS += -static
+
+TESTS += test-vcmp-pred
+test-vcmp-pred: LDFLAGS += -static
+
+TESTS += test-vint-pred
+test-vint-pred: LDFLAGS += -static
+
+TESTS += test-vec-vl-width
+test-vec-vl-width: LDFLAGS += -static
+
+# The UVCR.VL encodings outside what the build implements must fault and leave
+# the width untouched; a hardcoded max once let a VLEN-512 build accept VL=3
+# and abort QEMU instead (#468).
+TESTS += test-uvcr-vl-range
+test-uvcr-vl-range: LDFLAGS += -static
+
+TESTS += test-masked-store-host
+test-masked-store-host: LDFLAGS += -static
+
+TESTS += test-masked-load-host
+test-masked-load-host: LDFLAGS += -static
+
+TESTS += test-vsts-vldd-p0
+test-vsts-vldd-p0: LDFLAGS += -static
+
+TESTS += test-vst-p0
+test-vst-p0: LDFLAGS += -static
+
+# zcl writes exactly one cache line as chunked guest stores; pins the byte
+# range and the 8-byte alignment demand across chunk-width changes (#461).
+TESTS += test-zcl
+test-zcl: LDFLAGS += -static
+
+# vlde/vste p0 against a C byte-reversal model at every VL, including bases
+# that are element- but not chunk-aligned, across chunk-width changes (#461).
+TESTS += test-vlde-vste
+test-vlde-vste: LDFLAGS += -static
+
+# vclz/vctz/vcpo/vpar per-mode lane rules against a C model -- p0 reaches the
+# _mask helpers now, so predr[0] must never act as its mask (#461).
+TESTS += test-vbitcount
+test-vbitcount: LDFLAGS += -static
+
+# The widening-multiply / pairwise-product families against a C model,
+# including every saturation limit and its (odd) read-signedness pairing;
+# these translate to unpredicated helpers now (#461).
+TESTS += test-vprod-mulh
+test-vprod-mulh: LDFLAGS += -static
+
+TESTS += test-vstn-align
+test-vstn-align: LDFLAGS += -static
+
+TESTS += test-xvld-tail
+test-xvld-tail: LDFLAGS += -static
+
+TESTS += test-pred-ldst
+test-pred-ldst: LDFLAGS += -static
+
+# The indirect-jump addressing forms compiled code never emits -- the whole
+# jmpw word-indexed family, the sign- and zero-extended index forms, jmprel.
+TESTS += test-jmp-family
+test-jmp-family: LDFLAGS += -static
+
+# The 4-byte alignment an indirect branch enforces on its target (#450).
+TESTS += test-branch-align
+test-branch-align: LDFLAGS += -static
+
+TESTS += test-vconst-gvec
+test-vconst-gvec: LDFLAGS += -static
+
+TESTS += test-carry-ops
+test-carry-ops: LDFLAGS += -static
+
+TESTS += test-set-and
+test-set-and: LDFLAGS += -static
+
+# Needs a -L sysroot shaped like a real one, i.e. carrying a passthrough
+# symlink (#386).  Everything points at /tmp so the test needs nothing of the
+# host but a directory that is always there.
+TESTS += test-readlink-sysroot
+test-readlink-sysroot: LDFLAGS += -static
+
+# tmp/ is the passthrough, mapping back onto itself; proc/ is present in the
+# sysroot and on the host both; sysroot-only/ in the sysroot alone.
+.PHONY: readlink-sysroot
+readlink-sysroot:
+	rm -rf $@
+	mkdir -p $@
+	ln -s /tmp $@/tmp
+	ln -s /tmp $@/proc
+	ln -s /tmp $@/sysroot-only
+
+run-test-readlink-sysroot: readlink-sysroot
+run-test-readlink-sysroot: QEMU_OPTS += -L $(CURDIR)/readlink-sysroot

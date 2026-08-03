@@ -6987,6 +6987,9 @@ int tcg_gen_code(TCGContext *s, TranslationBlock *tb, uint64_t pc_start)
             break;
         case INDEX_op_set_label:
             tcg_reg_alloc_bb_end(s, s->reserved_regs);
+#ifdef TCG_TARGET_NEEDS_ALIGNED_LABELS
+            tcg_out_align_label(s);
+#endif
             tcg_out_label(s, arg_label(op->args[0]));
             break;
         case INDEX_op_call:

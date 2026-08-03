@@ -193,6 +193,27 @@
 # define CLONE_PIDFD 0x00001000
 #endif
 
+/*
+ * clone3()-only territory: CLONE_NEWTIME reuses a bit inside the legacy CSIGNAL
+ * mask, and the two 64-bit flags live above everything clone(2) can express.
+ */
+#ifndef CLONE_NEWTIME
+# define CLONE_NEWTIME 0x00000080
+#endif
+#ifndef CLONE_CLEAR_SIGHAND
+# define CLONE_CLEAR_SIGHAND 0x100000000ULL
+#endif
+#ifndef CLONE_INTO_CGROUP
+# define CLONE_INTO_CGROUP 0x200000000ULL
+#endif
+/* Everything clone(2) could express lives in the low 32 bits. */
+#define CLONE_LEGACY_FLAGS 0xffffffffULL
+
+/* Only parisc grows its stack upwards; see linux-user/hppa/target_syscall.h. */
+#ifndef TARGET_STACK_GROWS_UP
+# define TARGET_STACK_GROWS_UP 0
+#endif
+
 /* Flags for fork which we can implement within QEMU itself */
 #define CLONE_OPTIONAL_FORK_FLAGS               \
     (CLONE_SETTLS | CLONE_PARENT_SETTID | CLONE_PIDFD | \
@@ -2122,6 +2143,16 @@ static abi_long do_setsockopt(int sockfd, int level, int optname,
     abi_long ret;
     int val;
 
+    /*
+     * The kernel looks the fd up before it validates anything else, so a bad
+     * fd is reported as EBADF even when the rest of the call is nonsense.
+     * Several arms below reject optlen or optname without ever reaching the
+     * host syscall, which would report that instead.  Wanted by glibc's
+     * posix/test-errno.
+     */
+    if (sockfd < 0) {
+        return -TARGET_EBADF;
+    }
     switch(level) {
     case SOL_TCP:
     case SOL_UDP:
@@ -2626,6 +2657,10 @@ static abi_long do_getsockopt(int sockfd, int level, int optname,
     int len, val;
     socklen_t lv;
 
+    /* EBADF wins over the argument checks below; see do_setsockopt(). */
+    if (sockfd < 0) {
+        return -TARGET_EBADF;
+    }
     switch(level) {
     case TARGET_SOL_SOCKET:
         level = SOL_SOCKET;
@@ -6910,9 +6945,19 @@ void clone_fork_end(bool child)
     }
 }
 
+/*
+ * Optional target hook, called in the child right after cpu_clone_regs_child()
+ * with the size of the stack region clone3() supplied (0 for legacy clone(2)).
+ * Only targets carrying a second, hardware-managed stack pointer need it.
+ */
+#ifndef cpu_clone_regs_child_stack
+#define cpu_clone_regs_child_stack(env, newsp, stack_size) do { } while (0)
+#endif
+
 /* do_fork() Must return host values and target errnos (unlike most
    do_*() functions). */
 static int do_fork(CPUArchState *env, unsigned int flags, abi_ulong newsp,
+                   abi_ulong stack_size __attribute__((unused)),
                    abi_ulong parent_tidptr, target_ulong newtls,
                    abi_ulong child_tidptr)
 {
@@ -6971,6 +7016,7 @@ static int do_fork(CPUArchState *env, unsigned int flags, abi_ulong newsp,
         new_env = cpu_copy(env);
         /* Init regs that differ from the parent.  */
         cpu_clone_regs_child(new_env, newsp, flags);
+        cpu_clone_regs_child_stack(new_env, newsp, stack_size);
         cpu_clone_regs_parent(env, flags);
         new_cpu = env_cpu(new_env);
         new_cpu->opaque = ts;
@@ -7059,6 +7105,7 @@ static int do_fork(CPUArchState *env, unsigned int flags, abi_ulong newsp,
         if (ret == 0) {
             /* Child Process.  */
             cpu_clone_regs_child(env, newsp, flags);
+            cpu_clone_regs_child_stack(env, newsp, stack_size);
             fork_end(ret);
             /* There is a race condition here.  The parent process could
                theoretically read the TID in the child process before the child
@@ -7096,6 +7143,147 @@ static int do_fork(CPUArchState *env, unsigned int flags, abi_ulong newsp,
     }
     return ret;
 }
+
+#ifdef TARGET_NR_clone3
+/*
+ * clone3() flags the kernel accepts but we cannot emulate.  Reported as ENOSYS
+ * rather than EINVAL so that a libc probing clone3() falls back to clone(2):
+ * glibc's __clone3_internal() retries only on ENOSYS.
+ */
+#define CLONE3_UNSUPPORTED_FLAGS (CLONE_CLEAR_SIGHAND | CLONE_INTO_CGROUP)
+
+/*
+ * Read the guest's struct clone_args, which is extensible in both directions:
+ * a caller built against an older kernel passes a shorter struct (the missing
+ * tail reads as zero), a newer one passes a longer struct whose extra bytes we
+ * only accept if they are zero.  Mirrors the kernel's copy_struct_from_user().
+ */
+static int copy_clone_args_from_user(struct target_clone_args *args,
+                                     abi_ulong uargs, abi_ulong usize)
+{
+    abi_ulong copy = MIN(usize, sizeof(*args));
+    char *p;
+
+    QEMU_BUILD_BUG_ON(offsetof(struct target_clone_args, set_tid) !=
+                      TARGET_CLONE_ARGS_SIZE_VER0);
+    QEMU_BUILD_BUG_ON(offsetof(struct target_clone_args, cgroup) !=
+                      TARGET_CLONE_ARGS_SIZE_VER1);
+    QEMU_BUILD_BUG_ON(sizeof(*args) != TARGET_CLONE_ARGS_SIZE_VER2);
+
+    if (usize > TARGET_PAGE_SIZE) {
+        return -TARGET_E2BIG;
+    }
+    if (usize < TARGET_CLONE_ARGS_SIZE_VER0) {
+        return -TARGET_EINVAL;
+    }
+
+    p = lock_user(VERIFY_READ, uargs, usize, 1);
+    if (!p) {
+        return -TARGET_EFAULT;
+    }
+    memset(args, 0, sizeof(*args));
+    memcpy(args, p, copy);
+    for (abi_ulong i = copy; i < usize; i++) {
+        if (p[i]) {
+            unlock_user(p, uargs, 0);
+            return -TARGET_E2BIG;
+        }
+    }
+    unlock_user(p, uargs, 0);
+    return 0;
+}
+
+/*
+ * clone3() must return host values and target errnos, like do_fork().
+ *
+ * Everything clone3() can express beyond clone(2) is either rejected here or
+ * folded into the legacy encoding do_fork() understands, so this stays a thin
+ * front end rather than a second implementation of fork.
+ */
+static int do_clone3(CPUArchState *cpu_env, abi_ulong uargs, abi_ulong usize)
+{
+    struct target_clone_args args;
+    abi_ullong flags, exit_signal, stack, stack_size, parent_tid;
+    int ret;
+
+    ret = copy_clone_args_from_user(&args, uargs, usize);
+    if (ret) {
+        return ret;
+    }
+
+    flags = tswap64(args.flags);
+    exit_signal = tswap64(args.exit_signal);
+    stack = tswap64(args.stack);
+    stack_size = tswap64(args.stack_size);
+    parent_tid = tswap64(args.parent_tid);
+
+    /* The exit signal has its own field now; it must be a plain signal. */
+    if ((exit_signal & ~(abi_ullong)CSIGNAL) || exit_signal > TARGET_NSIG) {
+        return -TARGET_EINVAL;
+    }
+    /*
+     * Having its own field is why clone3() gets to reclaim the flag bits
+     * clone(2) spent on the exit signal, along with the ignored CLONE_DETACHED
+     * -- all but CLONE_NEWTIME, which was allocated inside that same mask.
+     */
+    if (flags & (CLONE_DETACHED | (CSIGNAL & ~CLONE_NEWTIME))) {
+        return -TARGET_EINVAL;
+    }
+    /* A thread, or a sibling of the caller, has no parent to signal. */
+    if ((flags & (CLONE_THREAD | CLONE_PARENT)) && exit_signal) {
+        return -TARGET_EINVAL;
+    }
+    if (flags & ~(CLONE_LEGACY_FLAGS | CLONE3_UNSUPPORTED_FLAGS)) {
+        return -TARGET_EINVAL;
+    }
+    if (flags & CLONE3_UNSUPPORTED_FLAGS) {
+        return -TARGET_ENOSYS;
+    }
+    /* set_tid[] picks the child's pids; needs CAP_SYS_ADMIN we don't have. */
+    if (tswap64(args.set_tid) || tswap64(args.set_tid_size)) {
+        return -TARGET_ENOSYS;
+    }
+
+    /*
+     * clone3() points at the low end of the stack region and states its size
+     * separately; clone(2), and hence do_fork(), wants the far end.  Same
+     * conversion the kernel does in clone3_stack_valid().
+     */
+    if (stack == 0) {
+        if (stack_size != 0) {
+            return -TARGET_EINVAL;
+        }
+    } else {
+        if (stack_size == 0) {
+            return -TARGET_EINVAL;
+        }
+        /*
+         * The kernel only checks the region against TASK_SIZE here, so the
+         * equivalent is a guest-address-space check.  Not access_ok(): that
+         * also demands the pages be mapped writable, and a pthread stack
+         * region legitimately starts with a PROT_NONE guard page.
+         */
+        if (!guest_range_valid_untagged(stack, stack_size)) {
+            return -TARGET_EFAULT;
+        }
+        if (!TARGET_STACK_GROWS_UP) {
+            stack += stack_size;
+        }
+    }
+
+    /*
+     * do_fork() reports the pidfd through the parent_tid slot, as clone(2)
+     * does.  The two cannot both be honoured, but do_fork() already rejects
+     * CLONE_PIDFD together with CLONE_PARENT_SETTID.
+     */
+    if (flags & CLONE_PIDFD) {
+        parent_tid = tswap64(args.pidfd);
+    }
+
+    return do_fork(cpu_env, flags | exit_signal, stack, stack_size, parent_tid,
+                   tswap64(args.tls), tswap64(args.child_tid));
+}
+#endif /* TARGET_NR_clone3 */
 
 /* warning : doesn't handle linux specific flags... */
 static int target_to_host_fcntl_cmd(int cmd)
@@ -8675,6 +8863,35 @@ static int is_proc_myself(const char *filename, const char *entry)
     return 0;
 }
 
+/*
+ * MAPPED is a guest path that path() redirected into the -L sysroot.  Answer
+ * whether it is a symlink pointing straight back at itself, i.e. one whose
+ * target is absolute and maps onto MAPPED again.
+ *
+ * A sysroot cannot hold the kernel's virtual filesystems, so it carries
+ * passthrough symlinks instead -- ours has tmp -> /tmp, proc -> /proc and
+ * dev -> /dev.  Any syscall that follows the final component reaches the same
+ * host file through either path, so only the ones inspecting the link itself
+ * can tell them apart; for those, answering from the sysroot makes a guest
+ * that resolves symlinks on its own spin.  glibc's realpath() reads "/tmp",
+ * is handed "/tmp" back, and starts over.
+ *
+ * Only the single-hop case is recognised, which is the one such a sysroot
+ * produces; a cycle through two links would still reach the guest.
+ */
+static bool sysroot_link_is_passthrough(const char *mapped)
+{
+    char target[PATH_MAX];
+    ssize_t len = readlink(mapped, target, sizeof(target) - 1);
+
+    /* Not a symlink, or a relative one, which stays inside the sysroot. */
+    if (len < 0 || target[0] != '/') {
+        return false;
+    }
+    target[len] = '\0';
+    return strcmp(path(target), mapped) == 0;
+}
+
 static void excp_dump_file(FILE *logfile, CPUArchState *env,
                       const char *fmt, int code)
 {
@@ -9865,7 +10082,7 @@ static abi_long do_syscall1(CPUArchState *cpu_env, int num, abi_long arg1,
         return do_brk(arg1);
 #ifdef TARGET_NR_fork
     case TARGET_NR_fork:
-        return get_errno(do_fork(cpu_env, TARGET_SIGCHLD, 0, 0, 0, 0));
+        return get_errno(do_fork(cpu_env, TARGET_SIGCHLD, 0, 0, 0, 0, 0));
 #endif
 #ifdef TARGET_NR_waitpid
     case TARGET_NR_waitpid:
@@ -11043,6 +11260,8 @@ static abi_long do_syscall1(CPUArchState *cpu_env, int num, abi_long arg1,
 #if defined(TARGET_NR_readlinkat)
     case TARGET_NR_readlinkat:
         {
+            if ((ssize_t)arg4 < 0)
+                return -TARGET_EINVAL;
             void *p2;
             p  = lock_user_string(arg2);
             p2 = lock_user(VERIFY_WRITE, arg3, arg4, 0);
@@ -11060,7 +11279,19 @@ static abi_long do_syscall1(CPUArchState *cpu_env, int num, abi_long arg1,
                 /* We cannot NUL terminate the string. */
                 memcpy(p2, real_exec_path, ret);
             } else {
-                ret = get_errno(readlinkat(arg1, path(p), p2, arg4));
+                const char *pathname = path(p);
+
+                /*
+                 * A passthrough symlink has to be answered from the host, or
+                 * the guest resolves our answer straight back into the same
+                 * link.  Those only: everywhere else the sysroot keeps the
+                 * precedence path() gives it for every other syscall.
+                 */
+                if (pathname != (const char *)p &&
+                    sysroot_link_is_passthrough(pathname)) {
+                    pathname = p;
+                }
+                ret = get_errno(readlinkat(arg1, pathname, p2, arg4));
             }
             unlock_user(p2, arg3, ret);
             unlock_user(p, arg2, 0);
@@ -11150,6 +11381,15 @@ static abi_long do_syscall1(CPUArchState *cpu_env, int num, abi_long arg1,
 #ifdef TARGET_NR_mlock
     case TARGET_NR_mlock:
         return get_errno(mlock(g2h(cpu, arg1), arg2));
+#endif
+#ifdef TARGET_NR_mlock2
+    case TARGET_NR_mlock2:
+        if (arg3 & ~TARGET_MLOCK_ONFAULT) {
+            return -TARGET_EINVAL;
+        }
+        return get_errno(mlock2(g2h(cpu, arg1), arg2,
+                                 (arg3 & TARGET_MLOCK_ONFAULT) ?
+                                 MLOCK_ONFAULT : 0));
 #endif
 #ifdef TARGET_NR_munlock
     case TARGET_NR_munlock:
@@ -11644,6 +11884,10 @@ static abi_long do_syscall1(CPUArchState *cpu_env, int num, abi_long arg1,
 #endif
     case TARGET_NR_fsync:
         return get_errno(fsync(arg1));
+#ifdef TARGET_NR_clone3
+    case TARGET_NR_clone3:
+        return get_errno(do_clone3(cpu_env, arg1, arg2));
+#endif
     case TARGET_NR_clone:
         /* Linux manages to have three different orderings for its
          * arguments to clone(); the BACKWARDS and BACKWARDS2 defines
@@ -11652,13 +11896,13 @@ static abi_long do_syscall1(CPUArchState *cpu_env, int num, abi_long arg1,
          * implicit argument to clone for the TLS pointer.
          */
 #if defined(TARGET_MICROBLAZE)
-        ret = get_errno(do_fork(cpu_env, arg1, arg2, arg4, arg6, arg5));
+        ret = get_errno(do_fork(cpu_env, arg1, arg2, 0, arg4, arg6, arg5));
 #elif defined(TARGET_CLONE_BACKWARDS)
-        ret = get_errno(do_fork(cpu_env, arg1, arg2, arg3, arg4, arg5));
+        ret = get_errno(do_fork(cpu_env, arg1, arg2, 0, arg3, arg4, arg5));
 #elif defined(TARGET_CLONE_BACKWARDS2)
-        ret = get_errno(do_fork(cpu_env, arg2, arg1, arg3, arg5, arg4));
+        ret = get_errno(do_fork(cpu_env, arg2, arg1, 0, arg3, arg5, arg4));
 #else
-        ret = get_errno(do_fork(cpu_env, arg1, arg2, arg3, arg5, arg4));
+        ret = get_errno(do_fork(cpu_env, arg1, arg2, 0, arg3, arg5, arg4));
 #endif
         return ret;
 #ifdef __NR_exit_group
@@ -12327,7 +12571,7 @@ static abi_long do_syscall1(CPUArchState *cpu_env, int num, abi_long arg1,
     case TARGET_NR_vfork:
         return get_errno(do_fork(cpu_env,
                          CLONE_VFORK | CLONE_VM | TARGET_SIGCHLD,
-                         0, 0, 0, 0));
+                         0, 0, 0, 0, 0));
 #endif
 #ifdef TARGET_NR_ugetrlimit
     case TARGET_NR_ugetrlimit:
@@ -12959,6 +13203,21 @@ static abi_long do_syscall1(CPUArchState *cpu_env, int num, abi_long arg1,
 #ifdef TARGET_NR_mincore
     case TARGET_NR_mincore:
         {
+            /*
+             * The kernel rejects a misaligned start before it looks the
+             * range up, so a start that is misaligned *and* unmapped is
+             * EINVAL -- while lock_user() below fails first and reports
+             * ENOMEM.  When the range is mapped this changes nothing: the
+             * host syscall receives the misaligned pointer and answers
+             * EINVAL by itself.  Wanted by glibc's misc/test-errno-linux.
+             */
+            if (arg1 != (arg1 & TARGET_PAGE_MASK)) {
+                return -TARGET_EINVAL;
+            }
+            /*
+             * VERIFY_NONE, not VERIFY_READ: mincore(2) is legal on a
+             * PROT_NONE mapping, which VERIFY_READ would refuse.
+             */
             void *a = lock_user(VERIFY_NONE, arg1, arg2, 0);
             if (!a) {
                 return -TARGET_ENOMEM;

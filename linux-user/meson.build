@@ -56,6 +56,7 @@ subdir('riscv')
 subdir('s390x')
 subdir('sh4')
 subdir('sparc')
+subdir('tachyum')
 subdir('x86_64')
 subdir('xtensa')
 

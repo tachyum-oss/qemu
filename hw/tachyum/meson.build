@@ -1,0 +1,18 @@
+tachyum_ss = ss.source_set()
+tachyum_ss.add(files('tic.c'))
+tachyum_ss.add(files('mcrgen.c'))
+tachyum_ss.add(files('ipi.c'))
+tachyum_ss.add(files('fdt.c'))
+tachyum_ss.add(files('numa.c'))
+tachyum_ss.add(files('tile_uart.c'))
+tachyum_ss.add(files('hart.c'))
+tachyum_ss.add(files('timer.c'))
+tachyum_ss.add(files('pmu.c'))
+tachyum_ss.add(files('wdt.c'))
+tachyum_ss.add(files('mcc.c'))
+tachyum_ss.add(files('thermal.c'))
+tachyum_ss.add(when: 'CONFIG_ACPI', if_true: files('acpi.c'))
+tachyum_ss.add(when: 'CONFIG_SMBIOS', if_true: files('smbios.c'))
+tachyum_ss.add(when: 'CONFIG_PRODIGY_VIRT', if_true: [files('virt.c'), fdt])
+
+hw_arch += {'tachyum': tachyum_ss}

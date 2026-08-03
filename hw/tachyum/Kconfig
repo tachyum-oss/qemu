@@ -1,0 +1,40 @@
+config HART
+    bool
+
+config UEFI
+    bool
+
+config TACHYUM
+    bool
+    select MSI_NONBROKEN
+
+config PRODIGY_VIRT
+    bool
+    imply PCI_DEVICES
+    imply PCI_IPMI_KCS
+    imply PCI_IPMI_BT
+    imply TEST_DEVICES
+    imply E1000_PCI
+    select DEVICE_TREE
+    select PCI
+    select HART
+    select SERIAL
+    select VIRTIO
+    select VIRTIO_MMIO
+    select PCI_EXPRESS_GENERIC_BRIDGE
+    select FW_CFG_DMA
+    select ACPI
+    select ACPI_PCI
+    select SMBIOS
+    select UEFI
+    select TACHYUM
+    select IDE_PCI
+    select PFLASH_CFI01
+    select GOLDFISH_RTC
+    select XILINX_SPI
+    select SSI_SD
+    select ALLWINNER_I2C
+    select SMBUS_EEPROM
+    select I2C_DEVICES
+    select CADENCE # UART
+    select SERIAL_MM

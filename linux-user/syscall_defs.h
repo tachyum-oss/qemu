@@ -74,7 +74,7 @@
     || defined(TARGET_M68K)                                             \
     || defined(TARGET_S390X) || defined(TARGET_OPENRISC)                \
     || defined(TARGET_RISCV)                                            \
-    || defined(TARGET_XTENSA) || defined(TARGET_LOONGARCH64)
+    || defined(TARGET_XTENSA) || defined(TARGET_LOONGARCH64) || defined(TARGET_TACHYUM)
 
 #define TARGET_IOC_SIZEBITS     14
 #define TARGET_IOC_DIRBITS      2
@@ -1907,7 +1907,7 @@ struct target_stat {
     abi_long       st_blocks;
     abi_ulong  __unused[3];
 };
-#elif defined(TARGET_AARCH64)
+#elif defined(TARGET_AARCH64) || defined(TARGET_TACHYUM)
 #define TARGET_STAT_HAVE_NSEC
 struct target_stat {
     abi_ulong  st_dev;
@@ -2149,7 +2149,7 @@ struct target_statfs64 {
 };
 #elif (defined(TARGET_PPC64) || defined(TARGET_X86_64) ||       \
        defined(TARGET_SPARC64) || defined(TARGET_AARCH64) ||    \
-       defined(TARGET_RISCV) || defined(TARGET_LOONGARCH64)) && \
+       defined(TARGET_RISCV) || defined(TARGET_LOONGARCH64) || defined(TARGET_TACHYUM)) && \
     !defined(TARGET_ABI32)
 struct target_statfs {
     abi_long f_type;
@@ -2779,6 +2779,36 @@ struct target_open_how_ver0 {
 #ifndef RESOLVE_IN_ROOT
 #define RESOLVE_IN_ROOT         0x10
 #endif
+
+/* flags for mlock2() */
+#define TARGET_MLOCK_ONFAULT    0x01
+
+/*
+ * clone3(2) -- struct clone_args from linux/sched.h.  Every member is an
+ * __aligned_u64 there, so the layout is identical on every ABI and the
+ * published sizes below double as the offsets of the versioned tails.
+ */
+struct target_clone_args {
+    abi_ullong flags;
+    abi_ullong pidfd;
+    abi_ullong child_tid;
+    abi_ullong parent_tid;
+    abi_ullong exit_signal;
+    abi_ullong stack;
+    abi_ullong stack_size;
+    abi_ullong tls;
+    /* CLONE_ARGS_SIZE_VER0 ends here */
+    abi_ullong set_tid;
+    abi_ullong set_tid_size;
+    /* CLONE_ARGS_SIZE_VER1 ends here */
+    abi_ullong cgroup;
+    /* CLONE_ARGS_SIZE_VER2 ends here */
+};
+
+#define TARGET_CLONE_ARGS_SIZE_VER0 64  /* sizeof first published struct */
+#define TARGET_CLONE_ARGS_SIZE_VER1 80  /* sizeof second published struct */
+#define TARGET_CLONE_ARGS_SIZE_VER2 88  /* sizeof third published struct */
+
 #if (defined(TARGET_I386) && defined(TARGET_ABI32)) || \
     (defined(TARGET_ARM) && defined(TARGET_ABI32)) || \
     defined(TARGET_M68K) || defined(TARGET_MICROBLAZE) || \

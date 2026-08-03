@@ -1,0 +1,11 @@
+# cpu_helper.c
+
+tachyum_trap(uint64_t cause, uint64_t kip, const char *desc) "cause:%"PRId64", kip:0x%"PRIx64", desc=%s"
+
+# translate.c
+
+tachyum_ss_enabled(uint64_t pc) "hw single-step: pc=0x%"PRIx64
+
+# pmu/*.c
+
+tachyum_pmu_dbg(const char *msg) "%s"
